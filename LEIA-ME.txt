@@ -1,0 +1,22 @@
+WOKE como PWA
+
+Arquivos: index.html, manifest.json, sw.js, icons/
+Mantenha todos na mesma pasta.
+
+Testar no computador:
+1. Abra um terminal dentro desta pasta e rode:  python -m http.server 8080
+2. No Chrome, abra http://localhost:8080
+3. Instalar: ícone de instalar na barra de endereço, ou menu ⋮ > "Transmitir, salvar e compartilhar" > "Instalar WOKE".
+4. Teste offline: F12 > Application > Service Workers > marque "Offline" e recarregue.
+
+Para usar no celular: publique a pasta em um site HTTPS (GitHub Pages, Netlify, Cloudflare Pages)
+e abra o endereço no Chrome do Android > menu ⋮ > "Instalar app".
+
+Ao mudar qualquer arquivo, aumente CACHE_VERSION em sw.js (ex.: woke-v2).
+Os dados ficam no localStorage de cada endereço: o que você salvou na versão do claude.ai
+NÃO aparece no PWA. Use Armazenamento > Backup para exportar de lá e importar aqui.
+
+Conversor de backup antigo (v2)
+Abra conversor.html (http://localhost:8080/conversor.html), escolha o .json antigo e baixe o convertido.
+Ele troca "Data comemorativa" por "Evento" e marca o backup como versão 3. O resto é mantido.
+O WOKE também converte sozinho ao importar um backup antigo, e converte os dados já salvos no navegador.

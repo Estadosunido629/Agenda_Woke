@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Conversor de backup WOKE</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<style>
+:root{--bg:#fff;--ink:#000;--muted:#595959;--line:#d6d6d6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--ink:#fff;--muted:#a6a6a6;--line:#333;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif;padding:24px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.4rem;margin:0}p{margin:0;color:var(--muted)}
+.drop{border:1px dashed var(--muted);border-radius:14px;padding:28px 16px;text-align:center;cursor:pointer}
+.drop:focus-visible,.drop.over{outline:2px solid var(--ink)}
+button,a.btn{font:inherit;font-size:15px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.ghost{background:transparent;color:var(--ink)}
+#out{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+#msg{color:#D92D20;min-height:1.2em}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+ul{margin:0;padding-left:18px;color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Conversor de backup do WOKE</h1>
+  <p>Pega o .json exportado pela versão antiga e gera um novo arquivo para a versão atual. Tudo acontece neste aparelho, nada é enviado para a internet.</p>
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Escolher arquivo .json">Toque para escolher o arquivo .json, ou arraste-o até aqui.</div>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <p id="msg" role="alert"></p>
+  <section id="out" hidden>
+    <strong id="name"></strong>
+    <ul id="report"></ul>
+    <div class="row"><button id="save" type="button">Baixar arquivo convertido</button><button class="ghost" id="again" type="button">Converter outro</button></div>
+    <p>Depois, no WOKE: Armazenamento &gt; Backup &gt; Importar arquivo .json.</p>
+  </section>
+  <p><a href="index.html" style="color:inherit">Voltar para o WOKE</a></p>
+</main>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, result = null;
+  var re = /^\d{4}-\d{2}-\d{2}$/;
+  /* Regras de conversão (versão 1 e 2 → 3):
+     - categoria de evento 'comm' (Data comemorativa) vira 'evt' (Evento)
+     - backup passa a declarar v: 3
+     Todo o resto (anotações, anotações semanais, imagens, posições, dia inicial) é mantido como está. */
+  function convert(txt) {
+    var d; try { d = JSON.parse(txt); } catch (e) { return { err: 'Esse arquivo não é um .json válido.' }; }
+    if (!d || d.app !== 'WOKE' || !Array.isArray(d.events) || !d.notes || typeof d.notes !== 'object') return { err: 'Esse arquivo não é um backup do WOKE.' };
+    var from = typeof d.v === 'number' ? d.v : 1;
+    if (from >= 3) return { err: 'Esse backup já está no formato novo (versão ' + from + '). Não precisa converter.' };
+    var conv = 0, bad = 0;
+    d.events.forEach(function (x) {
+      if (!x || typeof x !== 'object') { bad++; return; }
+      if (x.c === 'comm') { x.c = 'evt'; conv++; }
+    });
+    d.v = 3; d.convertedAt = new Date().toISOString();
+    return { data: d, from: from, conv: conv, bad: bad,
+      nEv: d.events.length, nDays: Object.keys(d.notes).length,
+      nWeeks: d.weekNotes ? Object.keys(d.weekNotes).length : 0,
+      nImg: d.images ? Object.keys(d.images).length : 0 };
+  }
+  function li(t) { var e = document.createElement('li'); e.textContent = t; $('report').appendChild(e); }
+  function take(f) {
+    $('msg').textContent = ''; $('out').hidden = true;
+    if (!f) return;
+    if (f.size > 40 * 1024 * 1024) { $('msg').textContent = 'Arquivo grande demais para ser um backup do WOKE.'; return; }
+    var rd = new FileReader();
+    rd.onerror = function () { $('msg').textContent = 'Não consegui ler esse arquivo.'; };
+    rd.onload = function () {
+      var r = convert(String(rd.result));
+      if (r.err) { $('msg').textContent = r.err; return; }
+      result = r; result.src = f.name;
+      $('report').textContent = '';
+      $('name').textContent = f.name;
+      li('Formato: versão ' + r.from + ' → versão 3');
+      li(r.conv + ' evento(s) "Data comemorativa" convertido(s) em "Evento"');
+      li(r.nEv + ' evento(s) no total, anotações em ' + r.nDays + ' dia(s), ' + r.nWeeks + ' semana(s) com anotações, ' + r.nImg + ' imagem(ns)');
+      if (r.bad) li(r.bad + ' item(ns) inválido(s) foram mantidos como estavam; o WOKE vai avisar na importação.');
+      $('out').hidden = false;
+    };
+    rd.readAsText(f);
+  }
+  $('drop').addEventListener('click', function () { $('file').click(); });
+  $('drop').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+  $('file').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; take(f); });
+  ['dragover', 'dragenter'].forEach(function (n) { $('drop').addEventListener(n, function (e) { e.preventDefault(); $('drop').classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { $('drop').addEventListener(n, function () { $('drop').classList.remove('over'); }); });
+  $('drop').addEventListener('drop', function (e) { e.preventDefault(); take(e.dataTransfer.files && e.dataTransfer.files[0]); });
+  $('again').addEventListener('click', function () { result = null; $('out').hidden = true; $('msg').textContent = ''; });
+  $('save').addEventListener('click', function () {
+    if (!result) return;
+    var name = (result.src || 'woke-backup.json').replace(/\.json$/i, '') + '-convertido.json';
+    var url = URL.createObjectURL(new Blob([JSON.stringify(result.data)], { type: 'application/json' }));
+    var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  });
+})();
+</script>
+</body>
+</html>
