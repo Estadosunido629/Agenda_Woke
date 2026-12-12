@@ -1,7 +1,7 @@
 /* WOKE service worker: cache offline do app shell.
    Os dados do usuário ficam no localStorage e não passam por aqui.
    Ao alterar qualquer arquivo do app, aumente CACHE_VERSION. */
-const CACHE_VERSION = 'woke-v3';
+const CACHE_VERSION = 'woke-v7';
 const SHELL = [
   './',
   './index.html',

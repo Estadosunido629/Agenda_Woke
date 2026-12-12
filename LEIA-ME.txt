@@ -20,3 +20,6 @@ Conversor de backup antigo (v2)
 Abra conversor.html (http://localhost:8080/conversor.html), escolha o .json antigo e baixe o convertido.
 Ele troca "Data comemorativa" por "Evento" e marca o backup como versão 3. O resto é mantido.
 O WOKE também converte sozinho ao importar um backup antigo, e converte os dados já salvos no navegador.
+
+Novidades: tabela do mês (feriados e atividades acadêmicas), status e adiamento nas anotações (diárias e semanais), nova logo/ícones.
+Se a PWA já estava instalada, feche e reabra com internet para atualizar (cache woke-v4).
