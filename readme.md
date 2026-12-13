@@ -1,6 +1,5 @@
 # Agenda WOKE
-Você já viu um canal de reaçã de direita, como Central, Nomad404 ou   
-Um Cara qUaLqUeR, e ao ouvir o termo "agenda woke" sempre teve vontade de ter uma agenda dessa marca?
+Você já viu um canal de reaçã de direita, como Central, Nomad404 ou Um Cara qUaLqUeR, e ao ouvir o termo "agenda woke" sempre teve vontade de ter uma agenda dessa marca?
 **Agora você pode ter uma!**
 Contemplem: **Agenda WOKE (Weekly Organizer Keeper by Estados)!**
 Inicialmente um projeto privado meu, mas disponivel no Github pra conseguir hospedar e baixar o PWA no celular. Sim, é vibe codado, pelo saudoso CRAUDEEEEEEEE, por que daria muito trabalho de fazer sozinho algo que gostaria de fazer para 2027. Queria aproveitar os ensinamentos que tive nas matérias de Engenharia de Prompt e Desenvolvimento Front-end no meu curso de Ciencias da Computação.
