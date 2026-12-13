@@ -22,5 +22,5 @@ O sistema de anotações presentes é inspirado na matriz de eisenhower, só que
 ![](<prints/print2.png>)
 
 ## Nota sobre sincronização
-Por ainda eu não ter tido a matéria de back-end, não há um sistema de sincronização online, seja por api ou coisas proprias. Para isso, o .json (sem o Duval) acaba sendo essa ponta provisoria, fazendo a expontação e importação dele.
-No proximo semestre, 2027.1, terei essa materia, então será sim implementado esse sistema. Tenha um pouco de paciencia.
+Por ainda eu não ter tido a matéria de back-end, não há um sistema de sincronização online, seja por api ou coisas próprias, ate podia usar agente como 8n8 ou antigravity mas teria um gasto a mais num projeto simples que só foi feito pra organizar minha rotina. Para isso, o .json (sem o Duval) acaba sendo essa ponta provisória, fazendo a exportação e importação dele.
+No próximo semestre, 2027.1, terei essa materia, então será sim implementado o back-end. Tenha um pouco de paciencia.
