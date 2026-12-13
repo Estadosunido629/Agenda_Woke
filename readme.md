@@ -12,14 +12,14 @@ Se por ventura o projeto tomar outra proporções e sair de algo pessoal meu, eu
 ## Teu calendário, tuas regras
 Adiciona imagens de seu gosto, faça suas anotações e sinta-se a vontade! Aqui é você que manda! Se a demanda crescer é possivel que eu adicione mais ferramentas que deixe o calendario ainda mais customizável, mas não deixe as limitações falarem mais alto! 
 
-![](<assets/prints/print1.png>)
+![](<prints/print1.png>)
 
 O sistema de anotações presentes é inspirado na matriz de eisenhower, só que simplificado:
 - Prioridade Maxima: Atividades que merecem o maximo de sua atenção e que não podem ser adiadas. Proximo do Importante e Urgente
 - Merece Atenção: Atividades que merecem uma atenção especial, mas que a urgencia não é tão grande. Proximo do Importante mas não urgente.
 - Negociavel: Atividades que devem ser feitas, mas que por hora não são tão relevantes assim. Proximo do Urgente mas não importe e Nem Urgente Nem importante
 
-![](<assets/prints/print2.png>)
+![](<prints/print2.png>)
 
 ## Nota sobre sincronização
 Por ainda eu não ter tido a matéria de back-end, não há um sistema de sincronização online, seja por api ou coisas proprias. Para isso, o .json (sem o Duval) acaba sendo essa ponta provisoria, fazendo a expontação e importação dele.
