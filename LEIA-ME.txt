@@ -29,3 +29,21 @@ O app procura versão nova ao abrir, ao voltar para a aba e a cada 30 min. Achan
 Para publicar uma versão nova: mude CACHE_VERSION em sw.js (woke-v9 -> woke-v10). Se trocar ícones, mude também o nome dos arquivos (-v3 -> -v4) no manifest, no index.html e no sw.js.
 Ícone do app já instalado: o Chrome só atualiza o ícone do atalho por conta própria de tempos em tempos. Para ver na hora, desinstale o app (chrome://apps, botão direito > Remover) e instale de novo.
 Ícone da aba: Ctrl+Shift+R.
+
+Versão com menu por anotação (⋮): Editar, Transferir (dia <-> semana) e Apagar; status Malsucedida; feriados e estações editáveis (cache woke-v10).
+
+==================== NUVEM (SINCRONIZAÇÃO COM SUPABASE) ====================
+O WOKE continua offline-first: os dados ficam no aparelho e a nuvem é uma cópia.
+Exportar/importar .json continua funcionando normalmente.
+
+1) Crie um projeto grátis em supabase.com.
+2) Supabase > SQL Editor > cole o conteúdo de supabase-setup.sql > Run.
+3) Supabase > Project Settings > API: copie a "Project URL" e a chave "anon public".
+   (NUNCA use a "service_role".)
+4) Cole os dois valores em config.js.
+5) Supabase > Authentication > Providers > Email: se não quiser confirmar e-mail, desative "Confirm email".
+6) Publique no GitHub Pages (suba config.js também). Abra o app > Armazenamento > Nuvem > Criar conta.
+7) No outro aparelho, abra o mesmo endereço e faça Entrar com o mesmo e-mail e senha.
+
+Se os dois aparelhos forem alterados sem sincronizar, o app mostra um conflito e você escolhe:
+Juntar os dois, Manter este aparelho ou Usar a nuvem.

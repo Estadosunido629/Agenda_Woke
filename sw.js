@@ -3,7 +3,7 @@
    Ao alterar qualquer arquivo do app, aumente CACHE_VERSION.
    Ao trocar ícones, mude também o nome dos arquivos (ex.: icon-192-v4.png) e a lista abaixo,
    porque o Chrome guarda ícones por endereço. */
-const CACHE_VERSION = 'woke-v9';
+const CACHE_VERSION = 'woke-v12';
 const SHELL = [
   './',
   './index.html',
@@ -39,6 +39,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+
+  // config.js: sempre da rede (para pegar a URL/chave nova), com cache só como reserva offline.
+  if (url.pathname.endsWith('/config.js')) {
+    event.respondWith(fetch(req).then((res) => { if (res && res.ok) { const c = res.clone(); caches.open(CACHE_VERSION).then((x) => x.put(req, c)); } return res; }).catch(() => caches.match(req).then((r) => r || new Response('', { headers: { 'Content-Type': 'text/javascript' } }))));
+    return;
+  }
 
   // Navegação: tenta a rede (pega versão nova) e cai para o cache se offline.
   if (req.mode === 'navigate') {
