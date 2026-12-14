@@ -5,10 +5,11 @@ Você já viu um canal de reaçã de direita, como Central, Nomad404 ou Um Cara 
 
 Contemplem: **Agenda WOKE (Weekly Organizer Keeper by Estados)!**
 
-Inicialmente um projeto privado meu, mas disponivel no Github pra conseguir hospedar e baixar o PWA no celular. Sim, é vibe codado, pelo saudoso CRAUDEEEEEEEE, por que daria muito trabalho de fazer sozinho algo que gostaria de fazer para 2027. Queria aproveitar os ensinamentos que tive nas matérias de Engenharia de Prompt e Desenvolvimento Front-end no meu curso de Ciencias da Computação.
+Inicialmente um projeto privado meu, mas disponível no Github pra conseguir hospedar e baixar o PWA no celular, além de permitir a sincronização. Sim, é vibe codado, pelo saudoso CRAUDEEEEEEEE, por que daria muito trabalho de fazer sozinho algo que gostaria de fazer para 2027. Queria aproveitar os ensinamentos que tive nas matérias de Engenharia de Prompt e Desenvolvimento Front-end no meu curso de Ciencias da Computação.
 
 ## Motivação da criação
 Queria quer algo mais a minha cara, mesmo que criatividade não seja o forte do vibe code, onde podesse colocar uma imagem por mês assim como faço nos meus calendarios fisicos. As agendas convencionais não permite custumização, é isso foi o suficiente pra criar a agenda virtual propria.
+
 Se por ventura o projeto tomar outra proporções e sair de algo pessoal meu, eu pretendo sim refazer com o dedo humano maior.
 
 ## Teu calendário, tuas regras
@@ -23,6 +24,5 @@ O sistema de anotações presentes é inspirado na matriz de eisenhower, só que
 
 ![](<prints/print2.png>)
 
-## Nota sobre sincronização
-Por ainda eu não ter tido a matéria de back-end, não há um sistema de sincronização online, seja por api ou coisas próprias, ate podia usar agente como 8n8 ou antigravity mas teria um gasto a mais num projeto simples que só foi feito pra organizar minha rotina. Para isso, o .json (sem o Duval) acaba sendo essa ponta provisória, fazendo a exportação e importação dele.
-No próximo semestre, 2027.1, terei essa materia, então será sim implementado o back-end. Tenha um pouco de paciencia.
+## Sincronização
+Mesmo ainda não ter tido a matéria de Back end, terei no  1° semestre de 2027, fiz questão de implementar um sistema de sincronização nesse update recente, também vibe codado. A sincronização é feita por meio do supabase, ou seja é um back end também pré pronto, e não feito inteiramente por mim. A ideia é não precisar toda hora usando o .json (sem duval) e transferir o arquivo pra outro lugar.
