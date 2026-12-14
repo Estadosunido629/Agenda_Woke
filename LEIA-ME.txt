@@ -47,3 +47,7 @@ Exportar/importar .json continua funcionando normalmente.
 
 Se os dois aparelhos forem alterados sem sincronizar, o app mostra um conflito e você escolhe:
 Juntar os dois, Manter este aparelho ou Usar a nuvem.
+
+RECUPERAR SENHA: na aba Nuvem, digite o e-mail e clique em "Esqueci a senha". Abra o link do e-mail
+(no navegador onde usa o WOKE) e crie a nova senha. Para o link abrir no lugar certo, no Supabase
+configure Authentication > URL Configuration > Site URL com o endereço do GitHub Pages.

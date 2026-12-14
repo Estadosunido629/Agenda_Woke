@@ -276,6 +276,7 @@ button { cursor: pointer; }
 #syBox label.field { display: block; margin-bottom: 12px; }
 #syBox label.field input { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--line, #999); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
 #syMsg { color: var(--holiday); }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; }
 #syState { color: var(--ink); }
 .stbtn.st-m { border-color: var(--muted); color: var(--muted); background: repeating-linear-gradient(135deg, transparent 0 3px, var(--line) 3px 4px); }
 .item.st-m .body > span:not(.tm) { color: var(--muted); }
@@ -571,6 +572,13 @@ body.modal-open { overflow: hidden; }
           <button class="btn primary" id="syIn1" type="submit">Entrar</button>
           <button class="btn" id="syUp1" type="button">Criar conta</button>
         </div>
+        <p><button class="linkbtn" id="syForgot" type="button">Esqueci a senha</button></p>
+      </form>
+      <form id="syReset" autocomplete="off" hidden>
+        <p><b>Criar nova senha</b></p>
+        <label class="field" for="syNew">Nova senha<input id="syNew" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label class="field" for="syNew2">Repita a nova senha<input id="syNew2" type="password" autocomplete="new-password" minlength="6" required></label>
+        <div class="actions"><button class="btn primary" id="syResetGo" type="submit">Salvar nova senha</button></div>
       </form>
       <div id="syIn" hidden>
         <p>Conectado como <b id="syMail"></b></p>
@@ -2089,7 +2097,7 @@ body.modal-open { overflow: hidden; }
     var TXT = { ok: 'Sincronizado', busy: 'Sincronizando…', offline: 'Sem conexão', pending: 'Alterações pendentes', conflict: 'Conflito na sincronização', err: 'Erro na sincronização', auth: 'Entre de novo', off: '' };
     dot.title = TXT[st] || '';
     $('dataOpen').title = on ? 'Armazenamento · Nuvem: ' + TXT[st] : '';
-    $('syOff').hidden = SB_ON; $('syLogin').hidden = !SB_ON || !!auth; $('syIn').hidden = !on;
+    $('syOff').hidden = SB_ON; $('syLogin').hidden = !SB_ON || !!auth || !!recTok; $('syReset').hidden = !SB_ON || !recTok; $('syIn').hidden = !on || !!recTok;
     if (on) {
       $('syMail').textContent = auth.email || '';
       $('syAuto').checked = meta.auto !== false;
@@ -2107,6 +2115,44 @@ body.modal-open { overflow: hidden; }
       if (conflict) $('syConflictWhy').textContent = conflict.why || '';
     }
   }
+  var recTok = null;   /* token temporário vindo do link "recuperar senha" do e-mail */
+  async function doForgot() {
+    var email = $('syEmail').value.trim();
+    if (!email) { syMsg('Digite seu e-mail acima e clique em "Esqueci a senha" de novo.'); return; }
+    syMsg('');
+    try {
+      var r = await sbReq('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'POST', body: { email: email } });
+      syMsg(r.ok ? 'Se esse e-mail tiver conta, enviamos um link para criar a nova senha. Abra o link neste mesmo aparelho.' : sbErr(r));
+    } catch (e) { syMsg(e.net ? 'Sem conexão. Recuperar a senha exige internet.' : (e.message || 'Falha.')); }
+  }
+  async function doReset() {
+    var a = $('syNew').value, b = $('syNew2').value;
+    if (a.length < 6) { syMsg('A senha precisa ter pelo menos 6 caracteres.'); return; }
+    if (a !== b) { syMsg('As duas senhas não são iguais.'); return; }
+    syMsg('');
+    try {
+      var r = await sbReq('/auth/v1/user', { method: 'PUT', token: recTok, body: { password: a } });
+      if (!r.ok) { syMsg(sbErr(r)); return; }
+      recTok = null; $('syNew').value = $('syNew2').value = ''; renderSyncUI();
+      syMsg('Senha alterada. Agora entre com a nova senha.'); toast('Senha alterada.');
+    } catch (e) { syMsg(e.net ? 'Sem conexão.' : (e.message || 'Falha.')); }
+  }
+  $('syForgot').addEventListener('click', doForgot);
+  $('syReset').addEventListener('submit', function (e) { e.preventDefault(); doReset(); });
+  function readRecoveryLink() {
+    var h = location.hash || '';
+    if (h.indexOf('access_token=') < 0 && h.indexOf('error_description=') < 0) return;
+    var q = {}; h.replace(/^#/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (!SB_ON) return;
+    setTimeout(function () {
+      setTab('sy'); showModal('dataModal', $('tabSy'));
+      if (q.type === 'recovery' && q.access_token) { recTok = q.access_token; renderSyncUI(); $('syNew').focus(); }
+      else if (q.error_description) syMsg(/expired|invalid/i.test(q.error_description) ? 'O link expirou ou já foi usado. Peça um novo em "Esqueci a senha".' : q.error_description);
+    }, 300);
+  }
+  readRecoveryLink();
+  window.addEventListener('hashchange', readRecoveryLink);
   function syMsg(t) { $('syMsg').textContent = t || ''; }
   async function doAuth(signup) {
     var email = $('syEmail').value.trim(), pw = $('syPass').value;
