@@ -276,6 +276,11 @@ button { cursor: pointer; }
 #syBox label.field { display: block; margin-bottom: 12px; }
 #syBox label.field input { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--line, #999); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
 #syMsg { color: var(--holiday); }
+.migrow { display: flex; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; list-style: none; }
+.migthumb { width: 120px; height: 45px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); flex: none; }
+.migbox { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.migyear { width: 90px; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--ink); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+#migList { padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; }
 #syState { color: var(--ink); }
 .stbtn.st-m { border-color: var(--muted); color: var(--muted); background: repeating-linear-gradient(135deg, transparent 0 3px, var(--line) 3px 4px); }
@@ -444,6 +449,7 @@ body.modal-open { overflow: hidden; }
         <button id="imgPick" type="button" role="menuitem">Escolher imagem</button>
         <button id="imgAdjust" type="button" role="menuitem" hidden>Ajustar posição</button>
         <button id="imgClear" type="button" role="menuitem" hidden>Remover imagem</button>
+        <button id="imgMig" type="button" role="menuitem" hidden>Definir o ano das imagens antigas</button>
       </div>
     </div>
     <p class="hint" id="adjHint" hidden>Arraste a imagem para posicionar e use o zoom para aproximar.</p>
@@ -521,6 +527,23 @@ body.modal-open { overflow: hidden; }
       </select>
     </div>
     <ul class="evlist" id="evList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="imgMigModal" hidden>
+    <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="migTitle" tabindex="-1">
+      <div class="mhead">
+        <h3 id="migTitle">Imagens dos meses por ano</h3>
+        <button class="btn" type="button" data-close>Decidir depois</button>
+      </div>
+      <div class="mbody">
+        <p>Agora cada ano tem as suas imagens (janeiro de 2027 pode ser diferente de janeiro de 2028). Encontrei imagens da versão antiga, que valiam para todos os anos. Escolha em qual ano cada uma fica. Se quiser usar a mesma em outro ano, é só enviar de novo naquele mês.</p>
+        <ul class="evlist" id="migList"></ul>
+        <p id="migMsg" role="status"></p>
+        <div class="actions">
+          <button class="btn primary" id="migApply" type="button">Aplicar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -668,7 +691,7 @@ body.modal-open { overflow: hidden; }
     <span class="legend"><span class="ev ev-hol lg">Feriado</span><span class="ev ev-mun lg">Feriado municipal</span><span class="ev ev-sea lg">Estação</span><span class="ev ev-evt lg">Evento</span><span class="ev ev-bday lg">Aniversário</span><span class="ev ev-acad lg">Acadêmico</span></span>
     <span>Suas anotações ficam salvas neste navegador.</span>
     <span class="stlg">○ A fazer · ◐ Em andamento · ↷ Postergado · ✓ Concluído · ✗ Malsucedida</span>
-    <span class="ulg"><span class="uk"><i class="udot" data-u="r"></i>Vermelho: Prioridade Máxima</span><span class="uk"><i class="udot" data-u="y"></i>Amarelo: Merece Atenção</span><span class="uk"><i class="udot" data-u="g"></i>Verde: Negociável</span></span>
+    <span class="ulg"><span class="uk"><i class="udot" data-u="r"></i>Prioridade Máxima</span><span class="uk"><i class="udot" data-u="y"></i>Merece Atenção</span><span class="uk"><i class="udot" data-u="g"></i>Negociável</span></span>
     <span class="kb">Atalhos: ← e → trocam de semana, T volta para hoje</span>
     <span class="swipe-hint">Deslize para os lados para trocar de semana</span>
   </footer>
@@ -860,14 +883,16 @@ body.modal-open { overflow: hidden; }
     $('bannerMonth').textContent = MONTHS[monthIdx];
     $('bannerNum').textContent = String(monthIdx + 1).padStart(2, '0');
     $('bannerYear').textContent = String(year);
-    var img = load(K_IMG + monthIdx, null);
+    var slot = sk(year, monthIdx); shownSlot = slot;
+    $('imgMig').hidden = !legacyKeys().length;
+    var img = load(K_IMG + slot, null);
     if (img) {
       b.style.setProperty('--img', 'url("' + img + '")');
       $('bannerHint').hidden = true; $('imgClear').hidden = false;
       $('imgPick').textContent = 'Alterar imagem';
       $('imgAdjust').hidden = false;
-      applyPos(getPos(monthIdx));
-      ensureDims(monthIdx, function () { if (monthIdx === shownMonth && !editing) applyPos(getPos(monthIdx)); });
+      applyPos(getPos(slot));
+      ensureDims(slot, function () { if (slot === shownSlot && !editing) applyPos(getPos(slot)); });
     } else {
       b.style.removeProperty('--img');
       b.style.removeProperty('--px'); b.style.removeProperty('--py'); b.style.removeProperty('--bgsize');
@@ -877,7 +902,18 @@ body.modal-open { overflow: hidden; }
       $('imgPick').textContent = 'Escolher imagem';
     }
   }
-  var shownMonth = 0;
+  var shownMonth = 0, shownSlot = '';
+  /* cada imagem pertence a um mês de um ano: chave 'AAAA-MM'. Chaves antigas (0 a 11) são migradas pelo usuário. */
+  var SLOT_RE = /^\d{4}-(0[1-9]|1[0-2])$/, LEG_RE = /^(\d|1[01])$/;
+  function sk(y, m) { return y + '-' + String(m + 1).padStart(2, '0'); }
+  function imgKeys() {
+    var out = {};
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(K_IMG) === 0) out[k.slice(K_IMG.length)] = 1; } } catch (e) {}
+    Object.keys(mem).forEach(function (k) { if (k.indexOf(K_IMG) === 0) out[k.slice(K_IMG.length)] = 1; });
+    return Object.keys(out).filter(function (x) { return SLOT_RE.test(x) || LEG_RE.test(x); }).sort();
+  }
+  function legacyKeys() { return imgKeys().filter(function (x) { return LEG_RE.test(x); }).filter(function (x) { return !!load(K_IMG + x, null); }); }
+  function slotLabel(x) { return SLOT_RE.test(x) ? MONTHS[+x.slice(5) - 1] + ' de ' + x.slice(0, 4) : MONTHS[+x] + ' (sem ano)'; }
   function bnClose(back) { $('bnMenu').hidden = true; $('bnMore').setAttribute('aria-expanded', 'false'); if (back) $('bnMore').focus(); }
   function bnItems() { return Array.prototype.filter.call($('bnMenu').children, function (x) { return !x.hidden; }); }
   $('bnMore').addEventListener('click', function (e) {
@@ -897,9 +933,8 @@ body.modal-open { overflow: hidden; }
   document.addEventListener('click', function (e) { if (!$('bnMenu').hidden && !$('bannerActions').contains(e.target)) bnClose(false); });
   $('imgPick').addEventListener('click', function () { $('imgFile').click(); });
   $('imgClear').addEventListener('click', function () {
-    try { localStorage.removeItem(K_IMG + shownMonth); } catch (e) {}
-    delete mem[K_IMG + shownMonth]; if (syncTouch) syncTouch(K_IMG + shownMonth);
-    rmKey(K_POS + shownMonth); delete dims[shownMonth];
+    rmKey(K_IMG + shownSlot);
+    rmKey(K_POS + shownSlot); delete dims[shownSlot];
     renderBanner(shownMonth, +$('bannerYear').textContent);
   });
   $('imgFile').addEventListener('change', function (ev) {
@@ -917,8 +952,8 @@ body.modal-open { overflow: hidden; }
         c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         var url = c.toDataURL('image/jpeg', 0.8);
-        var ok = save(K_IMG + shownMonth, url);
-        rmKey(K_POS + shownMonth); dims[shownMonth] = { w: c.width, h: c.height };
+        var ok = save(K_IMG + shownSlot, url);
+        rmKey(K_POS + shownSlot); dims[shownSlot] = { w: c.width, h: c.height };
         renderBanner(shownMonth, +$('bannerYear').textContent);
         enterEdit();
         if (!ok) toast('Imagem aplicada, mas não coube no armazenamento do navegador. Ela some ao fechar a página.');
@@ -928,9 +963,57 @@ body.modal-open { overflow: hidden; }
     rd.readAsDataURL(f);
   });
 
+
+  /* ---------- migração: imagens antigas (sem ano) -> escolher o ano de cada uma ---------- */
+  var migDismissed = false;
+  function fillMigList() {
+    var ul = $('migList'); ul.innerHTML = '';
+    var cur = new Date().getFullYear();
+    legacyKeys().forEach(function (k) {
+      var li = document.createElement('li'); li.className = 'migrow'; li.setAttribute('data-k', k);
+      var im = document.createElement('img'); im.className = 'migthumb'; im.alt = 'Imagem antiga de ' + MONTHS[+k].toLowerCase(); im.src = load(K_IMG + k, '');
+      var box = document.createElement('div'); box.className = 'migbox';
+      var t = document.createElement('b'); t.textContent = MONTHS[+k];
+      var lb = document.createElement('label'); lb.textContent = 'Ano desta imagem ';
+      var inp = document.createElement('input'); inp.type = 'number'; inp.min = 1900; inp.max = 2200; inp.step = 1; inp.value = cur; inp.className = 'migyear'; inp.setAttribute('aria-label', 'Ano da imagem de ' + MONTHS[+k]);
+      lb.appendChild(inp);
+      box.appendChild(t); box.appendChild(lb); li.appendChild(im); li.appendChild(box); ul.appendChild(li);
+    });
+  }
+  function openMigration() {
+    if (!legacyKeys().length) return;
+    fillMigList(); $('migMsg').textContent = '';
+    showModal('imgMigModal', $('migList').querySelector('input') || $('migApply'));
+  }
+  function checkLegacy() {
+    if (migDismissed || openModal || !legacyKeys().length) { $('imgMig').hidden = !legacyKeys().length; return; }
+    openMigration();
+  }
+  $('imgMig').addEventListener('click', openMigration);
+  $('imgMigModal').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-close]')) migDismissed = true; });
+  $('migApply').addEventListener('click', function () {
+    var rows = $('migList').querySelectorAll('.migrow'), done = 0, skipped = [], bad = false;
+    Array.prototype.forEach.call(rows, function (li) {
+      var k = li.getAttribute('data-k'), y = parseInt(li.querySelector('input').value, 10);
+      if (!(y >= 1900 && y <= 2200)) { bad = true; return; }
+      var dest = sk(y, +k);
+      if (load(K_IMG + dest, null)) { skipped.push(MONTHS[+k] + ' de ' + y); return; }
+      var im = load(K_IMG + k, null), ps = load(K_POS + k, null);
+      if (!im) return;
+      if (!save(K_IMG + dest, im)) { skipped.push(MONTHS[+k] + ' de ' + y + ' (sem espaço)'); rmKey(K_IMG + dest); return; }
+      if (ps) save(K_POS + dest, ps);
+      rmKey(K_IMG + k); rmKey(K_POS + k); done++;
+    });
+    dims = {}; render();
+    if (bad) { $('migMsg').textContent = 'Informe um ano entre 1900 e 2200 para cada imagem.'; if (!done) return; }
+    if (skipped.length) { fillMigList(); $('migMsg').textContent = 'Não movi: ' + skipped.join(', ') + '. Esse mês já tem imagem nesse ano; escolha outro ano.'; return; }
+    if (legacyKeys().length) { fillMigList(); return; }
+    hideModal(); toast(done + (done === 1 ? ' imagem organizada por ano.' : ' imagens organizadas por ano.'));
+  });
+
   /* ---------- posição e zoom da imagem do mês ---------- */
   var K_POS = 'woke:v1:pos:';
-  var dims = {}, editing = false, editMonth = 0, draft = null, drag = null;
+  var dims = {}, editing = false, editMonth = '', draft = null, drag = null;
   function rmKey(k) { try { localStorage.removeItem(k); } catch (e) {} delete mem[k]; if (syncTouch) syncTouch(k); }
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function getPos(m) {
@@ -939,7 +1022,7 @@ body.modal-open { overflow: hidden; }
     return { x: 50, y: 50, z: 1 };
   }
   function applyPos(pos) {
-    var b = $('banner'), d = dims[shownMonth];
+    var b = $('banner'), d = dims[shownSlot];
     b.style.setProperty('--px', pos.x + '%'); b.style.setProperty('--py', pos.y + '%');
     if (d && b.clientWidth) {
       var sc = Math.max(b.clientWidth / d.w, b.clientHeight / d.h) * pos.z;
@@ -954,10 +1037,10 @@ body.modal-open { overflow: hidden; }
     im.src = src;
   }
   function enterEdit() {
-    if (editing || !load(K_IMG + shownMonth, null)) return;
-    var m = shownMonth;
+    if (editing || !load(K_IMG + shownSlot, null)) return;
+    var m = shownSlot;
     ensureDims(m, function () {
-      if (m !== shownMonth || editing) return;
+      if (m !== shownSlot || editing) return;
       editing = true; editMonth = m; draft = getPos(m);
       $('banner').classList.add('editing');
       $('bannerActions').hidden = true; $('adjust').hidden = false; $('adjHint').hidden = false;
@@ -975,7 +1058,7 @@ body.modal-open { overflow: hidden; }
     }
     $('banner').classList.remove('editing');
     $('bannerActions').hidden = false; $('adjust').hidden = true; $('adjHint').hidden = true;
-    applyPos(getPos(shownMonth));
+    applyPos(getPos(shownSlot));
   }
   $('imgAdjust').addEventListener('click', enterEdit);
   $('posSave').addEventListener('click', function () { endEdit(true); toast('Posição salva.'); });
@@ -1000,7 +1083,7 @@ body.modal-open { overflow: hidden; }
   function endDrag() { drag = null; }
   $('banner').addEventListener('pointerup', endDrag);
   $('banner').addEventListener('pointercancel', endDrag);
-  window.addEventListener('resize', function () { if (!$('imgAdjust').hidden) applyPos(editing ? draft : getPos(shownMonth)); });
+  window.addEventListener('resize', function () { if (!$('imgAdjust').hidden) applyPos(editing ? draft : getPos(shownSlot)); });
 
   /* ---------- semana ---------- */
   function fmtRange(a, b) {
@@ -1665,8 +1748,8 @@ body.modal-open { overflow: hidden; }
   try { if (window.claude && window.claude.use) window.claude.use('downloads').then(function (c) { dlCap = c; }, function () {}); } catch (e) {}
   var pending = null;
   function buildBackup(withImgs) {
-    var o = { app: 'WOKE', v: 3, exportedAt: new Date().toISOString(), startDay: startDay, events: events, notes: notes, weekNotes: weekNotes };
-    if (withImgs) { o.images = {}; o.pos = {}; for (var i = 0; i < 12; i++) { var im = load(K_IMG + i, null); if (im) o.images[i] = im; var ps = load(K_POS + i, null); if (ps) o.pos[i] = ps; } }
+    var o = { app: 'WOKE', v: 4, exportedAt: new Date().toISOString(), startDay: startDay, events: events, notes: notes, weekNotes: weekNotes };
+    if (withImgs) { o.images = {}; o.pos = {}; imgKeys().forEach(function (i) { var im = load(K_IMG + i, null); if (im) o.images[i] = im; var ps = load(K_POS + i, null); if (ps) o.pos[i] = ps; }); }
     return JSON.stringify(o);
   }
   function parseBackup(txt) {
@@ -1703,15 +1786,15 @@ body.modal-open { overflow: hidden; }
     if (data.images && typeof data.images === 'object') {
       imgs = {};
       Object.keys(data.images).forEach(function (k) {
-        var v = data.images[k], n = +k;
-        if (n >= 0 && n <= 11 && typeof v === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(v)) imgs[n] = v;
+        var v = data.images[k], n = String(k);
+        if ((SLOT_RE.test(n) || LEG_RE.test(n)) && typeof v === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(v)) imgs[n] = v;
       });
     }
     var pos = {};
     if (data.pos && typeof data.pos === 'object') {
       Object.keys(data.pos).forEach(function (k) {
-        var v = data.pos[k], n = +k;
-        if (n >= 0 && n <= 11 && v && typeof v.x === 'number' && typeof v.y === 'number' && typeof v.z === 'number') pos[n] = { x: clamp(v.x, 0, 100), y: clamp(v.y, 0, 100), z: clamp(v.z, 1, 3) };
+        var v = data.pos[k], n = String(k);
+        if ((SLOT_RE.test(n) || LEG_RE.test(n)) && v && typeof v.x === 'number' && typeof v.y === 'number' && typeof v.z === 'number') pos[n] = { x: clamp(v.x, 0, 100), y: clamp(v.y, 0, 100), z: clamp(v.z, 1, 3) };
       });
     }
     var wn = null;
@@ -1782,16 +1865,18 @@ body.modal-open { overflow: hidden; }
     if (p.wn) { weekNotes = p.wn; save(K_WN, weekNotes); }
     persistEvents(); persistNotes(); save(K_START, startDay); save(K_SEED, true);
     if (p.imgs) {
-      for (var i = 0; i < 12; i++) {
+      var all = {}; imgKeys().concat(Object.keys(p.imgs)).forEach(function (x) { all[x] = 1; });
+      Object.keys(all).forEach(function (i) {
         if (p.imgs[i]) { if (!save(K_IMG + i, p.imgs[i])) imgFail = true; }
         else { rmKey(K_IMG + i); }
         rmKey(K_POS + i); if (p.pos && p.pos[i]) save(K_POS + i, p.pos[i]);
-      }
+      });
     }
     $('sd0').setAttribute('aria-pressed', String(startDay === 0)); $('sd1').setAttribute('aria-pressed', String(startDay === 1));
     dims = {};
     if (!keepView) { current = weekStartOf(today); resetForm(); }
     render(); renderEvList();
+    setTimeout(checkLegacy, 400);
     return imgFail;
   }
   $('bkApply').addEventListener('click', function () {
@@ -1801,6 +1886,7 @@ body.modal-open { overflow: hidden; }
     $('bkConfirm').hidden = true;
     $('bkStatus').textContent = imgFail ? 'Backup importado, mas algumas imagens não couberam no armazenamento do navegador.' : 'Backup importado.';
     toast('Backup importado.');
+    if (legacyKeys().length) { migDismissed = false; hideModal(true); openMigration(); }
     if (SB_ON && auth) { meta.force = true; meta.dirty = true; Object.keys(p.imgs || {}).forEach(function (k) { meta.dirtyImgs[k] = 1; }); saveMeta(); schedule(1500); }
   });
   $('bkCopy').addEventListener('click', function () {
@@ -1878,18 +1964,18 @@ body.modal-open { overflow: hidden; }
     $('clMeter').style.width = pct + '%';
     $('clMeter').parentNode.classList.toggle('high', pct >= 80);
     var ul = $('clImgs'); ul.innerHTML = ''; var any = false;
-    for (var i = 0; i < 12; i++) (function (m) {
+    imgKeys().forEach(function (m) {
       var img = load(K_IMG + m, null); if (!img) return; any = true;
       var li = document.createElement('li'); li.className = 'evrow';
-      var w = document.createElement('span'); w.className = 'when'; w.textContent = MONTHS[m];
+      var w = document.createElement('span'); w.className = 'when'; w.textContent = slotLabel(m);
       var wh = document.createElement('span'); wh.className = 'what'; wh.textContent = '≈ ' + Math.round(img.length / 1024) + ' KB';
       var bt = document.createElement('span'); bt.className = 'btns';
-      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger'; rm.textContent = 'Remover'; rm.setAttribute('aria-label', 'Remover imagem de ' + MONTHS[m]);
+      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger'; rm.textContent = 'Remover'; rm.setAttribute('aria-label', 'Remover imagem de ' + slotLabel(m));
       rm.addEventListener('click', function () {
-        twoStep(rm, 'Confirmar?', function () { rmKey(K_IMG + m); rmKey(K_POS + m); delete dims[m]; render(); refreshCleanup(); toast('Imagem de ' + MONTHS[m].toLowerCase() + ' removida.'); });
+        twoStep(rm, 'Confirmar?', function () { rmKey(K_IMG + m); rmKey(K_POS + m); delete dims[m]; render(); refreshCleanup(); toast('Imagem de ' + slotLabel(m).toLowerCase() + ' removida.'); });
       });
       bt.appendChild(rm); li.appendChild(w); li.appendChild(wh); li.appendChild(bt); ul.appendChild(li);
-    })(i);
+    });
     if (!any) { var em = document.createElement('li'); em.className = 'empty'; em.textContent = 'Nenhuma imagem guardada.'; ul.appendChild(em); }
     $('clImgAll').hidden = !any;
   }
@@ -1914,8 +2000,8 @@ body.modal-open { overflow: hidden; }
     if (mute) return;
     if (k === K_NOTES || k === K_WN || k === K_EV || k === K_START) meta.dirty = true;
     else if (k.indexOf(K_IMG) === 0 || k.indexOf(K_POS) === 0) {
-      var n = +k.slice(k.lastIndexOf(':') + 1);
-      if (!(n >= 0 && n <= 11)) return;
+      var n = k.slice(K_IMG.length);
+      if (!(SLOT_RE.test(n) || LEG_RE.test(n))) return;
       meta.dirtyImgs[n] = 1;
     } else return;
     rev++; saveMeta(); schedule(4000); renderSyncUI();
@@ -1961,7 +2047,7 @@ body.modal-open { overflow: hidden; }
   }
   function stateObj() { return JSON.parse(buildBackup(false)); }
   function conflictErr(why) { var e = new Error('conflito'); e.conflict = true; e.why = why; return e; }
-  function hasLocalData() { return Object.keys(notes).length > 0 || Object.keys(weekNotes).length > 0 || Object.keys(meta.dirtyImgs).length > 0 || [0,1,2,3,4,5,6,7,8,9,10,11].some(function (i) { return !!load(K_IMG + i, null); }); }
+  function hasLocalData() { return Object.keys(notes).length > 0 || Object.keys(weekNotes).length > 0 || Object.keys(meta.dirtyImgs).length > 0 || imgKeys().some(function (i) { return !!load(K_IMG + i, null); }); }
 
   async function pushState(cond) {
     var my = rev, body = stateObj(), out;
@@ -2024,8 +2110,12 @@ body.modal-open { overflow: hidden; }
       rows.forEach(function (r) { rt[r.key] = r.updated_at; });
       await syncState(rt.state);
       var imgChanged = false;
-      for (var n = 0; n < 12; n++) { if (await syncImg(n, rt['img:' + n])) imgChanged = true; }
-      if (imgChanged) { dims = {}; render(); }
+      var ik = {};
+      imgKeys().concat(Object.keys(meta.imgTs), Object.keys(meta.dirtyImgs)).forEach(function (x) { ik[x] = 1; });
+      Object.keys(rt).forEach(function (x) { if (x.indexOf('img:') === 0) ik[x.slice(4)] = 1; });
+      var iks = Object.keys(ik).filter(function (x) { return SLOT_RE.test(x) || LEG_RE.test(x); });
+      for (var q = 0; q < iks.length; q++) { if (await syncImg(iks[q], rt['img:' + iks[q]])) imgChanged = true; }
+      if (imgChanged) { dims = {}; render(); setTimeout(checkLegacy, 400); }
       meta.last = Date.now(); saveMeta(); smsg = ''; setStatus('ok');
     } catch (e) {
       if (e.conflict) { conflict = { why: e.why }; setStatus('conflict'); announceConflict(); }
@@ -2147,7 +2237,13 @@ body.modal-open { overflow: hidden; }
     if (!SB_ON) return;
     setTimeout(function () {
       setTab('sy'); showModal('dataModal', $('tabSy'));
-      if (q.type === 'recovery' && q.access_token) { recTok = q.access_token; renderSyncUI(); $('syNew').focus(); }
+      if (q.type === 'signup' && q.access_token) {
+        sbReq('/auth/v1/user', { token: q.access_token }).then(function (r) {
+          if (!r.ok || !r.data) { syMsg('E-mail confirmado. Agora é só entrar.'); return; }
+          setAuth({ at: q.access_token, rt: q.refresh_token, exp: Date.now() + (+q.expires_in || 3600) * 1000, uid: r.data.id, email: r.data.email });
+          conflict = null; renderSyncUI(); syMsg('E-mail confirmado. Você já está conectado.'); runSync();
+        }, function () { syMsg('E-mail confirmado. Agora é só entrar.'); });
+      } else if (q.type === 'recovery' && q.access_token) { recTok = q.access_token; renderSyncUI(); $('syNew').focus(); }
       else if (q.error_description) syMsg(/expired|invalid/i.test(q.error_description) ? 'O link expirou ou já foi usado. Peça um novo em "Esqueci a senha".' : q.error_description);
     }, 300);
   }
@@ -2159,7 +2255,7 @@ body.modal-open { overflow: hidden; }
     if (!email || pw.length < 6) { syMsg('Informe o e-mail e uma senha de pelo menos 6 caracteres.'); return; }
     syMsg(''); $('syIn1').disabled = $('syUp1').disabled = true;
     try {
-      var r = signup ? await sbReq('/auth/v1/signup', { method: 'POST', body: { email: email, password: pw } })
+      var r = signup ? await sbReq('/auth/v1/signup?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { method: 'POST', body: { email: email, password: pw } })
                      : await sbReq('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: pw } });
       if (!r.ok) { syMsg(sbErr(r)); return; }
       if (!r.data || !r.data.access_token) { syMsg('Conta criada. Confirme o e-mail que o Supabase enviou e depois toque em Entrar.'); return; }
@@ -2219,13 +2315,14 @@ body.modal-open { overflow: hidden; }
   });
   $('clImgAll').addEventListener('click', function () {
     twoStep(this, 'Confirmar remoção de todas?', function () {
-      for (var i = 0; i < 12; i++) { rmKey(K_IMG + i); rmKey(K_POS + i); } dims = {};
+      imgKeys().forEach(function (i) { rmKey(K_IMG + i); rmKey(K_POS + i); }); dims = {};
       render(); refreshCleanup(); toast('Imagens removidas.');
     });
   });
 
   resetForm(); renderEvList();
   render();
+  setTimeout(checkLegacy, 700);
 })();
 </script>
 

@@ -51,3 +51,9 @@ Juntar os dois, Manter este aparelho ou Usar a nuvem.
 RECUPERAR SENHA: na aba Nuvem, digite o e-mail e clique em "Esqueci a senha". Abra o link do e-mail
 (no navegador onde usa o WOKE) e crie a nova senha. Para o link abrir no lugar certo, no Supabase
 configure Authentication > URL Configuration > Site URL com o endereço do GitHub Pages.
+
+IMAGENS DOS MESES POR ANO: agora cada ano tem as suas imagens (jan/2027 e jan/2028 são diferentes).
+Se houver imagens da versão antiga (valiam para todos os anos), o app abre uma janela para você escolher
+o ano de cada uma. "Decidir depois" fecha a janela; para voltar, use o menu ⋯ do banner
+("Definir o ano das imagens antigas"). Backups antigos importados também passam por essa escolha.
+Os backups novos (.json, versão 4) guardam as imagens por ano.
