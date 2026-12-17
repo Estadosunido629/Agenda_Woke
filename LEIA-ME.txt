@@ -57,3 +57,29 @@ Se houver imagens da versão antiga (valiam para todos os anos), o app abre uma 
 o ano de cada uma. "Decidir depois" fecha a janela; para voltar, use o menu ⋯ do banner
 ("Definir o ano das imagens antigas"). Backups antigos importados também passam por essa escolha.
 Os backups novos (.json, versão 4) guardam as imagens por ano.
+
+GIF ANIMADO NO BANNER: o menu ⋯ do banner aceita GIF de até 1 MB. Ele é guardado como veio (sem converter)
+e anima na exibição. GIFs maiores são recusados com aviso.
+
+ARMAZENAMENTO CHEIO: se o navegador (limite de uns 5 MB) não deixar salvar algo, abre uma janela listando
+imagens e anotações por ano, do maior para o menor, para você apagar. Ao liberar espaço, o que não coube é salvo
+na hora. Também dá para exportar um backup .json dali.
+
+IMAGENS E GIFS NO SUPABASE STORAGE (limite de GIF: 5 MB)
+- Neste aparelho, as imagens agora ficam no IndexedDB (centenas de MB), fora do limite de 5 MB do localStorage.
+  Imagens guardadas na versão anterior são movidas sozinhas na primeira abertura.
+- Com a conta conectada, cada imagem/GIF vai para um bucket privado "woke-media" do Supabase (pasta do seu usuário)
+  e os outros aparelhos baixam de lá. Mexer só na posição/zoom não reenvia o arquivo.
+- IMPORTANTE: rode de novo o supabase-setup.sql no SQL Editor (a parte nova cria o bucket e as regras de acesso).
+  Sem isso, a sincronização de imagens mostra um erro pedindo para rodar o arquivo.
+- O plano grátis do Supabase tem 1 GB de Storage.
+
+O QUE VAI PARA A NUVEM: por padrão, só imagens e GIFs dos meses. Anotações e eventos ficam só no localStorage
+deste aparelho (leve-os entre aparelhos pelo .json). Se quiser sincronizá-los também, ligue
+"Sincronizar também anotações e eventos" em Armazenamento > Nuvem.
+Apagar uma imagem/GIF (menu ⋯ do banner ou Armazenamento > Limpar) também a remove da nuvem.
+Se o navegador não tiver espaço para guardar uma imagem, abre o menu de apagar imagens e anotações.
+
+AVISO "SÓ NESTE APARELHO": com a nuvem configurada mas sem login, o banner mostra um selo
+"Só neste aparelho · entrar na nuvem" (toque para abrir o login) e, ao enviar uma imagem/GIF, aparece um aviso.
+Ao entrar na conta, as imagens locais são enviadas ao Supabase automaticamente.

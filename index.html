@@ -97,6 +97,9 @@ button { cursor: pointer; }
 .banner small { display: block; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; opacity: .85; margin-bottom: 6px; }
 .banner .hint { font-family: var(--font-mono); font-size: 12px; opacity: .85; max-width: 36ch; }
 .banner-actions { position: absolute; right: 12px; bottom: 12px; z-index: 3; }
+.bn-local { position: absolute; right: 12px; top: 12px; z-index: 3; max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.55); background: rgba(0,0,0,.5); color: #fff; font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; backdrop-filter: blur(4px); }
+.bn-local:hover { background: rgba(0,0,0,.7); }
+.banner.editing .bn-local { display: none; }
 .bn-more { width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.16); color: #fff; cursor: pointer; backdrop-filter: blur(4px); }
 .bn-more:hover, .bn-more[aria-expanded="true"] { background: rgba(255,255,255,.3); }
 .bn-more svg { width: 18px; height: 18px; fill: currentColor; }
@@ -441,6 +444,7 @@ body.modal-open { overflow: hidden; }
       <h2><span class="mnum" id="bannerNum"></span><span id="bannerMonth"></span></h2>
     </div>
     <p class="hint" id="bannerHint">Envie uma imagem para este mês.</p>
+    <button class="bn-local" id="bnLocal" type="button" hidden title="Sem login, a imagem fica salva só neste aparelho. Toque para entrar na nuvem.">Só neste aparelho · entrar na nuvem</button>
     <div class="banner-actions" id="bannerActions">
       <button class="bn-more" id="bnMore" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="bnMenu" aria-label="Opções da imagem do mês" title="Opções da imagem">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>
@@ -459,7 +463,7 @@ body.modal-open { overflow: hidden; }
       <button class="btn-ghost" id="posReset" type="button">Centralizar</button>
       <button class="btn-ghost" id="posCancel" type="button">Cancelar</button>
     </div>
-    <input id="imgFile" class="sr" type="file" accept="image/png,image/jpeg,image/webp,image/gif" tabindex="-1" aria-label="Arquivo de imagem do mês">
+    <input id="imgFile" class="sr" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.gif" tabindex="-1" aria-label="Arquivo de imagem do mês">
   </section>
 
   <nav class="bar" aria-label="Navegação da semana">
@@ -527,6 +531,23 @@ body.modal-open { overflow: hidden; }
       </select>
     </div>
     <ul class="evlist" id="evList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="quotaModal" hidden>
+    <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="quotaTitle" tabindex="-1">
+      <div class="mhead">
+        <h3 id="quotaTitle">Armazenamento cheio</h3>
+        <button class="btn" type="button" data-close id="quotaKeep">Fechar sem apagar</button>
+      </div>
+      <div class="mbody">
+        <p>O navegador não tem mais espaço para este site (anotações: uns 5 MB; imagens: bem mais, mas também têm limite). <b>O que você acabou de salvar ainda não foi guardado</b> e some se você fechar a página. Quer apagar alguma coisa para liberar espaço?</p>
+        <div class="meter" aria-hidden="true"><i id="quotaMeter"></i></div>
+        <p id="quotaUse"></p>
+        <ul class="evlist" id="quotaList"></ul>
+        <div class="actions"><button class="btn" id="quotaExport" type="button">Exportar backup .json antes</button></div>
+        <p id="quotaMsg" role="status"></p>
       </div>
     </div>
   </div>
@@ -616,6 +637,8 @@ body.modal-open { overflow: hidden; }
           <p>Juntar mantém as anotações e eventos dos dois lados (o que foi apagado em um lado pode voltar). As outras duas opções substituem o outro lado.</p>
           <div class="actions"><button class="btn" id="syCopy" type="button">Baixar cópia deste aparelho (.json)</button></div>
         </div>
+        <p>Imagens e GIFs dos meses sincronizam com a nuvem. Anotações e eventos ficam só neste aparelho, a menos que você ligue a opção abaixo.</p>
+        <label class="check" for="syText"><input id="syText" type="checkbox"> Sincronizar também anotações e eventos</label>
         <label class="check" for="syAuto"><input id="syAuto" type="checkbox"> Sincronizar automaticamente</label>
         <div class="actions">
           <button class="btn primary" id="syNow" type="button">Sincronizar agora</button>
@@ -716,14 +739,16 @@ body.modal-open { overflow: hidden; }
   var mem = {};
   var K_NOTES = 'woke:v1:notes', K_START = 'woke:v1:startday', K_IMG = 'woke:v1:img:';
   function load(k, def) {
-    try { var v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); }
+    try { var v = localStorage.getItem(k); return v === null ? ((k in mem) ? mem[k] : def) : JSON.parse(v); }
     catch (e) { return (k in mem) ? mem[k] : def; }
   }
+  var pendingQuota = {}, quotaHit = false, quotaMute = 0;
+  function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014); }
   var syncTouch = null;   /* definido no módulo da nuvem: marca o que mudou para sincronizar */
   function save(k, v) {
-    var ok = true;
-    try { localStorage.setItem(k, JSON.stringify(v)); }
-    catch (e) { mem[k] = v; ok = false; }
+    var ok = true; quotaHit = false;
+    try { localStorage.setItem(k, JSON.stringify(v)); delete mem[k]; delete pendingQuota[k]; }
+    catch (e) { mem[k] = v; ok = false; if (isQuota(e)) { quotaHit = true; pendingQuota[k] = 1; quotaHook(); } }
     if (syncTouch) syncTouch(k);
     return ok;
   }
@@ -866,16 +891,28 @@ body.modal-open { overflow: hidden; }
   var $ = function (id) { return document.getElementById(id); };
   window.wokeToast = toast;
   var toastTimer;
-  function toast(msg) {
+  function toast(msg, ms) {
     var t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3200);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || 3200);
   }
   function persistNotes() {
-    if (!save(K_NOTES, notes)) toast('Não consegui salvar neste navegador. As anotações valem só até fechar a página.');
+    if (!save(K_NOTES, notes) && !quotaHit) toast('Não consegui salvar neste navegador. As anotações valem só até fechar a página.');
   }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   /* ---------- faixa do mês ---------- */
+  /* aviso: sem login, imagens e GIFs ficam só neste aparelho */
+  function cloudConfigured() { return !!(window.WOKE_CONFIG && window.WOKE_CONFIG.SUPABASE_URL && window.WOKE_CONFIG.SUPABASE_ANON_KEY); }
+  function loggedIn() { return typeof auth !== 'undefined' && !!auth; }
+  function updateLocalChip() {
+    var c = $('bnLocal'); if (!c) return;
+    c.hidden = !(cloudConfigured() && !loggedIn() && !!imgGet(shownSlot));
+  }
+  function localOnlyNote() {
+    if (!cloudConfigured() || loggedIn()) return false;
+    toast('Você não está logado: a imagem foi salva só neste aparelho, no armazenamento do navegador. Entre em Armazenamento → Nuvem para enviá-la ao Supabase.', 7000);
+    return true;
+  }
   function renderBanner(monthIdx, year) {
     if (editing) endEdit(false);
     var b = $('banner');
@@ -885,9 +922,10 @@ body.modal-open { overflow: hidden; }
     $('bannerYear').textContent = String(year);
     var slot = sk(year, monthIdx); shownSlot = slot;
     $('imgMig').hidden = !legacyKeys().length;
-    var img = load(K_IMG + slot, null);
+    setTimeout(updateLocalChip, 0);
+    var img = imgGet(slot);
     if (img) {
-      b.style.setProperty('--img', 'url("' + img + '")');
+      b.style.setProperty('--img', 'url("' + imgUrl(slot, img) + '")');
       $('bannerHint').hidden = true; $('imgClear').hidden = false;
       $('imgPick').textContent = 'Alterar imagem';
       $('imgAdjust').hidden = false;
@@ -897,22 +935,88 @@ body.modal-open { overflow: hidden; }
       b.style.removeProperty('--img');
       b.style.removeProperty('--px'); b.style.removeProperty('--py'); b.style.removeProperty('--bgsize');
       $('imgAdjust').hidden = true;
-      $('bannerHint').hidden = false; $('imgClear').hidden = true;
-      $('bannerHint').textContent = 'Envie uma imagem para ' + MONTHS[monthIdx].toLowerCase() + ' pelo menu ⋯. Ideal: 1920 × 720 px.';
+      $('bannerHint').hidden = !imgReady; $('imgClear').hidden = true;
+      $('bannerHint').textContent = 'Envie uma imagem (ou GIF animado de até 5 MB) para ' + MONTHS[monthIdx].toLowerCase() + ' pelo menu ⋯. Ideal: 1920 × 720 px.';
       $('imgPick').textContent = 'Escolher imagem';
     }
   }
   var shownMonth = 0, shownSlot = '';
+  /* ---------- imagens: guardadas no IndexedDB (muito maior que os 5 MB do localStorage) ---------- */
+  var imgCache = {}, imgReady = false, imgDB = null;
+  function idbOpen() {
+    return new Promise(function (res) {
+      try {
+        var r = indexedDB.open('woke', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('img'); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = r.onblocked = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+  }
+  function idbDo(mode, fn) {
+    return new Promise(function (res) {
+      if (!imgDB) { res(false); return; }
+      try {
+        var tx = imgDB.transaction('img', mode); fn(tx.objectStore('img'));
+        tx.oncomplete = function () { res(true); }; tx.onerror = tx.onabort = function () { res(false); };
+      } catch (e) { res(false); }
+    });
+  }
+  function imgGet(k) { return Object.prototype.hasOwnProperty.call(imgCache, k) ? imgCache[k] : null; }
+  var pendingImgs = {};
+  function imgSet(k, v) {
+    imgCache[k] = v;
+    if (!imgDB) return save(K_IMG + k, v);      /* sem IndexedDB: cai no localStorage, como antes */
+    idbDo('readwrite', function (st) { st.put(v, k); }).then(function (ok) { if (!ok) { pendingImgs[k] = 1; setTimeout(openQuota, 50); } else delete pendingImgs[k]; });
+    if (syncTouch) syncTouch(K_IMG + k);
+    return true;
+  }
+  function imgDel(k) {
+    delete imgCache[k];
+    delete pendingImgs[k];
+    if (!imgDB) { rmKey(K_IMG + k); return; }
+    idbDo('readwrite', function (st) { st.delete(k); });
+    if (syncTouch) syncTouch(K_IMG + k);
+  }
+  /* o CSS ignora data: URLs muito grandes (GIFs de alguns MB); para exibir usamos um blob: URL */
+  var urlCache = {};
+  function imgUrl(k, data) {
+    var c = urlCache[k];
+    if (c && c.src === data) return c.url;
+    if (c) { try { URL.revokeObjectURL(c.url); } catch (e) {} }
+    var u = data;
+    try { u = URL.createObjectURL(dataUrlToBlob(data)); } catch (e) {}
+    urlCache[k] = { src: data, url: u };
+    return u;
+  }
+  function initImgs() {
+    idbOpen().then(function (db) {
+      imgDB = db;
+      var lsKeys = [];
+      try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(K_IMG) === 0) lsKeys.push(k); } } catch (e) {}
+      function done() { imgReady = true; dims = {}; render(); setTimeout(checkLegacy, 300); }
+      if (!db) { lsKeys.forEach(function (k) { var v = load(k, null); if (typeof v === 'string' && v) imgCache[k.slice(K_IMG.length)] = v; }); done(); return; }
+      var all = {};
+      idbDo('readonly', function (st) {
+        var rq = st.openCursor();
+        rq.onsuccess = function () { var c = rq.result; if (c) { all[c.key] = c.value; c.continue(); } };
+      }).then(function () {
+        Object.keys(all).forEach(function (k) { if (typeof all[k] === 'string') imgCache[k] = all[k]; });
+        var moves = [];
+        lsKeys.forEach(function (k) { var suf = k.slice(K_IMG.length), v = load(k, null); if (typeof v === 'string' && v && !(suf in imgCache)) { imgCache[suf] = v; moves.push([suf, v]); } });
+        idbDo('readwrite', function (st) { moves.forEach(function (m) { st.put(m[1], m[0]); }); }).then(function (ok) {
+          /* versão anterior guardava no localStorage: depois de copiar para o IndexedDB, libera esse espaço */
+          if (ok || !moves.length) lsKeys.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+          done();
+        });
+      });
+    });
+  }
   /* cada imagem pertence a um mês de um ano: chave 'AAAA-MM'. Chaves antigas (0 a 11) são migradas pelo usuário. */
   var SLOT_RE = /^\d{4}-(0[1-9]|1[0-2])$/, LEG_RE = /^(\d|1[01])$/;
   function sk(y, m) { return y + '-' + String(m + 1).padStart(2, '0'); }
-  function imgKeys() {
-    var out = {};
-    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(K_IMG) === 0) out[k.slice(K_IMG.length)] = 1; } } catch (e) {}
-    Object.keys(mem).forEach(function (k) { if (k.indexOf(K_IMG) === 0) out[k.slice(K_IMG.length)] = 1; });
-    return Object.keys(out).filter(function (x) { return SLOT_RE.test(x) || LEG_RE.test(x); }).sort();
-  }
-  function legacyKeys() { return imgKeys().filter(function (x) { return LEG_RE.test(x); }).filter(function (x) { return !!load(K_IMG + x, null); }); }
+  function imgKeys() { return Object.keys(imgCache).filter(function (x) { return !!imgCache[x] && (SLOT_RE.test(x) || LEG_RE.test(x)); }).sort(); }
+  function legacyKeys() { return imgKeys().filter(function (x) { return LEG_RE.test(x); }).filter(function (x) { return !!imgGet(x); }); }
   function slotLabel(x) { return SLOT_RE.test(x) ? MONTHS[+x.slice(5) - 1] + ' de ' + x.slice(0, 4) : MONTHS[+x] + ' (sem ano)'; }
   function bnClose(back) { $('bnMenu').hidden = true; $('bnMore').setAttribute('aria-expanded', 'false'); if (back) $('bnMore').focus(); }
   function bnItems() { return Array.prototype.filter.call($('bnMenu').children, function (x) { return !x.hidden; }); }
@@ -933,7 +1037,7 @@ body.modal-open { overflow: hidden; }
   document.addEventListener('click', function (e) { if (!$('bnMenu').hidden && !$('bannerActions').contains(e.target)) bnClose(false); });
   $('imgPick').addEventListener('click', function () { $('imgFile').click(); });
   $('imgClear').addEventListener('click', function () {
-    rmKey(K_IMG + shownSlot);
+    imgDel(shownSlot);
     rmKey(K_POS + shownSlot); delete dims[shownSlot];
     renderBanner(shownMonth, +$('bannerYear').textContent);
   });
@@ -941,6 +1045,7 @@ body.modal-open { overflow: hidden; }
     var f = ev.target.files && ev.target.files[0];
     ev.target.value = '';
     if (!f) return;
+    if (f.type === 'image/gif' || /\.gif$/i.test(f.name || '')) { applyGif(f); return; }
     var rd = new FileReader();
     rd.onerror = function () { toast('Não consegui ler esse arquivo.'); };
     rd.onload = function () {
@@ -952,17 +1057,91 @@ body.modal-open { overflow: hidden; }
         c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         var url = c.toDataURL('image/jpeg', 0.8);
-        var ok = save(K_IMG + shownSlot, url);
+        var ok = imgSet(shownSlot, url);
         rmKey(K_POS + shownSlot); dims[shownSlot] = { w: c.width, h: c.height };
         renderBanner(shownMonth, +$('bannerYear').textContent);
         enterEdit();
-        if (!ok) toast('Imagem aplicada, mas não coube no armazenamento do navegador. Ela some ao fechar a página.');
+        if (!ok && !quotaHit) toast('Imagem aplicada, mas não consegui guardar neste navegador. Ela some ao fechar a página.');
+        else if (ok) localOnlyNote();
       };
       im.src = rd.result;
     };
     rd.readAsDataURL(f);
   });
 
+
+
+  /* ---------- armazenamento cheio: perguntar o que apagar ---------- */
+  function quotaHook() {
+    if (Date.now() - quotaMute < 60000) { toast('Armazenamento cheio: as alterações só valem até fechar a página.'); return; }
+    setTimeout(openQuota, 50);
+  }
+  function flushPending() {
+    Object.keys(pendingQuota).forEach(function (k) {
+      try { localStorage.setItem(k, JSON.stringify(mem[k])); delete mem[k]; delete pendingQuota[k]; } catch (e) {}
+    });
+    var ks = Object.keys(pendingImgs).filter(function (k) { if (imgGet(k)) return true; delete pendingImgs[k]; return false; });
+    return Promise.all(ks.map(function (k) {
+      return idbDo('readwrite', function (st) { st.put(imgCache[k], k); }).then(function (ok) { if (ok) delete pendingImgs[k]; });
+    })).then(function () { return !Object.keys(pendingQuota).length && !Object.keys(pendingImgs).length; });
+  }
+  function yearBytes(y) {
+    var n = 0, c = 0;
+    Object.keys(notes).forEach(function (k) { if (k.indexOf(y) === 0) { n += JSON.stringify(notes[k]).length; c += notes[k].length; } });
+    Object.keys(weekNotes).forEach(function (k) { if (k.indexOf(y) === 0) { n += JSON.stringify(weekNotes[k]).length; c += weekNotes[k].length; } });
+    return { n: n, c: c };
+  }
+  function kbTxt(n) { return n >= 10240 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function fillQuota() {
+    var items = [];
+    imgKeys().forEach(function (k) {
+      var im = imgGet(k); if (!im) return;
+      items.push({ size: im.length, label: 'Imagem de ' + slotLabel(k) + (/^data:image\/gif/.test(im) ? ' (GIF)' : ''), del: function () { imgDel(k); rmKey(K_POS + k); delete dims[k]; } });
+    });
+    var ys = {}; Object.keys(notes).concat(Object.keys(weekNotes)).forEach(function (k) { ys[k.slice(0, 4)] = 1; });
+    Object.keys(ys).forEach(function (y) {
+      var b = yearBytes(y); if (!b.c) return;
+      items.push({ size: b.n, label: 'Anotações de ' + y + ' (' + b.c + ')', del: function () {
+        Object.keys(notes).forEach(function (k) { if (k.indexOf(y) === 0) delete notes[k]; }); persistNotes();
+        Object.keys(weekNotes).forEach(function (k) { if (k.indexOf(y) === 0) delete weekNotes[k]; }); persistWeek();
+      } });
+    });
+    items.sort(function (a, b) { return b.size - a.size; });
+    var n = storageChars(), pct = Math.min(100, Math.round(n / QUOTA_CHARS * 100));
+    var ib = 0; imgKeys().forEach(function (k) { ib += (imgGet(k) || '').length; });
+    $('quotaUse').textContent = 'Anotações e eventos: cerca de ' + (n / 1048576).toFixed(1).replace('.', ',') + ' MB de 5 MB (' + pct + '%). Imagens e GIFs: ' + (ib / 1048576).toFixed(1).replace('.', ',') + ' MB.';
+    $('quotaMeter').style.width = pct + '%'; $('quotaMeter').parentNode.classList.toggle('high', pct >= 80);
+    var ul = $('quotaList'); ul.innerHTML = '';
+    items.forEach(function (it) {
+      var li = document.createElement('li'); li.className = 'evrow';
+      var w = document.createElement('span'); w.className = 'when'; w.textContent = kbTxt(it.size);
+      var wh = document.createElement('span'); wh.className = 'what'; wh.textContent = it.label;
+      var bt = document.createElement('span'); bt.className = 'btns';
+      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger'; rm.textContent = 'Apagar'; rm.setAttribute('aria-label', 'Apagar: ' + it.label);
+      rm.addEventListener('click', function () {
+        twoStep(rm, 'Confirmar?', function () {
+          it.del(); dims = {}; render();
+          flushPending().then(function (done) {
+            if (done) { hideModal(); toast('Espaço liberado e alterações salvas.'); }
+            else { fillQuota(); $('quotaMsg').textContent = 'Ainda não coube. Apague mais alguma coisa.'; }
+          });
+        });
+      });
+      bt.appendChild(rm); li.appendChild(w); li.appendChild(wh); li.appendChild(bt); ul.appendChild(li);
+    });
+    if (!items.length) { var em = document.createElement('li'); em.className = 'empty'; em.textContent = 'Não há imagens nem anotações para apagar. O espaço está sendo usado por outros dados deste site no navegador.'; ul.appendChild(em); }
+  }
+  function openQuota() {
+    if (!Object.keys(pendingQuota).length && !Object.keys(pendingImgs).length) return;
+    flushPending().then(function (done) {
+      if (done) return;
+      fillQuota(); $('quotaMsg').textContent = '';
+      if (!openModal || openModal !== $('quotaModal')) showModal('quotaModal', $('quotaList').querySelector('button') || $('quotaKeep'));
+    });
+  }
+  $('quotaModal').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-close]')) quotaMute = Date.now(); });
+  $('quotaModal').addEventListener('mousedown', function (e) { if (e.target === $('quotaModal')) quotaMute = Date.now(); });
+  $('quotaExport').addEventListener('click', function () { $('bkExport').click(); });
 
   /* ---------- migração: imagens antigas (sem ano) -> escolher o ano de cada uma ---------- */
   var migDismissed = false;
@@ -971,7 +1150,7 @@ body.modal-open { overflow: hidden; }
     var cur = new Date().getFullYear();
     legacyKeys().forEach(function (k) {
       var li = document.createElement('li'); li.className = 'migrow'; li.setAttribute('data-k', k);
-      var im = document.createElement('img'); im.className = 'migthumb'; im.alt = 'Imagem antiga de ' + MONTHS[+k].toLowerCase(); im.src = load(K_IMG + k, '');
+      var im = document.createElement('img'); im.className = 'migthumb'; im.alt = 'Imagem antiga de ' + MONTHS[+k].toLowerCase(); im.src = (imgGet(k) || '');
       var box = document.createElement('div'); box.className = 'migbox';
       var t = document.createElement('b'); t.textContent = MONTHS[+k];
       var lb = document.createElement('label'); lb.textContent = 'Ano desta imagem ';
@@ -990,6 +1169,7 @@ body.modal-open { overflow: hidden; }
     openMigration();
   }
   $('imgMig').addEventListener('click', openMigration);
+  $('bnLocal').addEventListener('click', function () { setTab('sy'); showModal('dataModal', $('syEmail')); });
   $('imgMigModal').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-close]')) migDismissed = true; });
   $('migApply').addEventListener('click', function () {
     var rows = $('migList').querySelectorAll('.migrow'), done = 0, skipped = [], bad = false;
@@ -997,12 +1177,12 @@ body.modal-open { overflow: hidden; }
       var k = li.getAttribute('data-k'), y = parseInt(li.querySelector('input').value, 10);
       if (!(y >= 1900 && y <= 2200)) { bad = true; return; }
       var dest = sk(y, +k);
-      if (load(K_IMG + dest, null)) { skipped.push(MONTHS[+k] + ' de ' + y); return; }
-      var im = load(K_IMG + k, null), ps = load(K_POS + k, null);
+      if (imgGet(dest)) { skipped.push(MONTHS[+k] + ' de ' + y); return; }
+      var im = imgGet(k), ps = load(K_POS + k, null);
       if (!im) return;
-      if (!save(K_IMG + dest, im)) { skipped.push(MONTHS[+k] + ' de ' + y + ' (sem espaço)'); rmKey(K_IMG + dest); return; }
+      if (!imgSet(dest, im)) { skipped.push(MONTHS[+k] + ' de ' + y + ' (sem espaço)'); imgDel(dest); return; }
       if (ps) save(K_POS + dest, ps);
-      rmKey(K_IMG + k); rmKey(K_POS + k); done++;
+      imgDel(k); rmKey(K_POS + k); done++;
     });
     dims = {}; render();
     if (bad) { $('migMsg').textContent = 'Informe um ano entre 1900 e 2200 para cada imagem.'; if (!done) return; }
@@ -1011,10 +1191,38 @@ body.modal-open { overflow: hidden; }
     hideModal(); toast(done + (done === 1 ? ' imagem organizada por ano.' : ' imagens organizadas por ano.'));
   });
 
+  /* ---------- GIF animado no banner (até 5 MB; guardado como veio, para não perder a animação) ---------- */
+  var GIF_MAX = 5 * 1024 * 1024;
+  function fmtMB(n) { return (n / 1048576).toFixed(n < 1048576 ? 2 : 1).replace('.', ','); }
+  function applyGif(f) {
+    if (f.size > GIF_MAX) { toast('Esse GIF tem ' + fmtMB(f.size) + ' MB. O limite é 5 MB. Reduza o GIF e tente de novo.'); return; }
+    var rd = new FileReader();
+    rd.onerror = function () { toast('Não consegui ler esse arquivo.'); };
+    rd.onload = function () {
+      var url = String(rd.result || '');
+      var i = url.indexOf('base64,');
+      var head = i < 0 ? '' : atob(url.slice(i + 7, i + 7 + 8));
+      if (head.slice(0, 3) !== 'GIF') { toast('Esse arquivo não parece ser um GIF válido.'); return; }
+      url = 'data:image/gif;base64,' + url.slice(i + 7);
+      var im = new Image();
+      im.onerror = function () { toast('Esse arquivo não parece ser um GIF válido.'); };
+      im.onload = function () {
+        var ok = imgSet(shownSlot, url);
+        rmKey(K_POS + shownSlot); dims[shownSlot] = { w: im.naturalWidth, h: im.naturalHeight };
+        renderBanner(shownMonth, +$('bannerYear').textContent);
+        enterEdit();
+        if (ok) { if (!localOnlyNote()) toast('GIF animado aplicado.'); }
+        else if (!quotaHit) toast('GIF aplicado, mas não consegui guardar neste navegador. Ele some ao fechar a página.');
+      };
+      im.src = url;
+    };
+    rd.readAsDataURL(f);
+  }
+
   /* ---------- posição e zoom da imagem do mês ---------- */
   var K_POS = 'woke:v1:pos:';
   var dims = {}, editing = false, editMonth = '', draft = null, drag = null;
-  function rmKey(k) { try { localStorage.removeItem(k); } catch (e) {} delete mem[k]; if (syncTouch) syncTouch(k); }
+  function rmKey(k) { try { localStorage.removeItem(k); } catch (e) {} delete mem[k]; delete pendingQuota[k]; if (syncTouch) syncTouch(k); }
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function getPos(m) {
     var p = load(K_POS + m, null);
@@ -1031,13 +1239,13 @@ body.modal-open { overflow: hidden; }
   }
   function ensureDims(m, cb) {
     if (dims[m]) { cb(); return; }
-    var src = load(K_IMG + m, null); if (!src) return;
+    var src = imgGet(m); if (!src) return;
     var im = new Image();
     im.onload = function () { dims[m] = { w: im.naturalWidth, h: im.naturalHeight }; cb(); };
     im.src = src;
   }
   function enterEdit() {
-    if (editing || !load(K_IMG + shownSlot, null)) return;
+    if (editing || !imgGet(shownSlot)) return;
     var m = shownSlot;
     ensureDims(m, function () {
       if (m !== shownSlot || editing) return;
@@ -1461,7 +1669,7 @@ body.modal-open { overflow: hidden; }
   var wnKey = '', wnSel = '';
   var IMP_ORDER = { r: 0, y: 1, g: 2 };
   function weekKey() { var m = addDays(current, 3); return ymd(addDays(m, -((m.getDay() + 6) % 7))); }
-  function persistWeek() { if (!save(K_WN, weekNotes)) toast('Não consegui salvar neste navegador. As anotações valem só até fechar a página.'); }
+  function persistWeek() { if (!save(K_WN, weekNotes) && !quotaHit) toast('Não consegui salvar neste navegador. As anotações valem só até fechar a página.'); }
   var wnBtns = [];
   function setWnSel(v) { wnSel = v; wnBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-u') === v)); }); }
   ['r', 'y', 'g'].forEach(function (u) {
@@ -1627,7 +1835,7 @@ body.modal-open { overflow: hidden; }
   }
   function persistEvents() {
     hidCache = null;
-    if (!save(K_EV, events)) toast('Não consegui salvar neste navegador. Os eventos valem só até fechar a página.');
+    if (!save(K_EV, events) && !quotaHit) toast('Não consegui salvar neste navegador. Os eventos valem só até fechar a página.');
   }
   function parseYmd(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function fmtBR(s) { return s.slice(8) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); }
@@ -1749,7 +1957,7 @@ body.modal-open { overflow: hidden; }
   var pending = null;
   function buildBackup(withImgs) {
     var o = { app: 'WOKE', v: 4, exportedAt: new Date().toISOString(), startDay: startDay, events: events, notes: notes, weekNotes: weekNotes };
-    if (withImgs) { o.images = {}; o.pos = {}; imgKeys().forEach(function (i) { var im = load(K_IMG + i, null); if (im) o.images[i] = im; var ps = load(K_POS + i, null); if (ps) o.pos[i] = ps; }); }
+    if (withImgs) { o.images = {}; o.pos = {}; imgKeys().forEach(function (i) { var im = imgGet(i); if (im) o.images[i] = im; var ps = load(K_POS + i, null); if (ps) o.pos[i] = ps; }); }
     return JSON.stringify(o);
   }
   function parseBackup(txt) {
@@ -1816,7 +2024,7 @@ body.modal-open { overflow: hidden; }
   function offerImport(p) {
     pending = p;
     var nImg = p.imgs ? Object.keys(p.imgs).length : 0, nDays = Object.keys(p.nts).length;
-    $('bkSummary').textContent = 'Backup com ' + p.evs.length + ' eventos, anotações em ' + nDays + ' dias' + (p.imgs ? ' e ' + nImg + ' imagens' : '') + '. Importar substitui os dados deste aparelho' + (SB_ON && auth ? ' e também a cópia na nuvem.' : '.') + (p.converted ? ' ' + p.converted + ' "Data comemorativa" será convertida em "Evento".' : '');
+    $('bkSummary').textContent = 'Backup com ' + p.evs.length + ' eventos, anotações em ' + nDays + ' dias' + (p.imgs ? ' e ' + nImg + ' imagens' : '') + '. Importar substitui os dados deste aparelho' + (SB_ON && auth && meta.syncText ? ' e também a cópia das anotações na nuvem.' : '.') + (p.converted ? ' ' + p.converted + ' "Data comemorativa" será convertida em "Evento".' : '');
     $('bkStatus').textContent = '';
     $('bkConfirm').hidden = false; $('bkApply').focus();
   }
@@ -1867,8 +2075,8 @@ body.modal-open { overflow: hidden; }
     if (p.imgs) {
       var all = {}; imgKeys().concat(Object.keys(p.imgs)).forEach(function (x) { all[x] = 1; });
       Object.keys(all).forEach(function (i) {
-        if (p.imgs[i]) { if (!save(K_IMG + i, p.imgs[i])) imgFail = true; }
-        else { rmKey(K_IMG + i); }
+        if (p.imgs[i]) { if (!imgSet(i, p.imgs[i])) imgFail = true; }
+        else { imgDel(i); }
         rmKey(K_POS + i); if (p.pos && p.pos[i]) save(K_POS + i, p.pos[i]);
       });
     }
@@ -1887,7 +2095,7 @@ body.modal-open { overflow: hidden; }
     $('bkStatus').textContent = imgFail ? 'Backup importado, mas algumas imagens não couberam no armazenamento do navegador.' : 'Backup importado.';
     toast('Backup importado.');
     if (legacyKeys().length) { migDismissed = false; hideModal(true); openMigration(); }
-    if (SB_ON && auth) { meta.force = true; meta.dirty = true; Object.keys(p.imgs || {}).forEach(function (k) { meta.dirtyImgs[k] = 1; }); saveMeta(); schedule(1500); }
+    if (SB_ON && auth) { if (meta.syncText) { meta.force = true; meta.dirty = true; } Object.keys(p.imgs || {}).forEach(function (k) { meta.dirtyImgs[k] = 2; }); saveMeta(); schedule(1500); }
   });
   $('bkCopy').addEventListener('click', function () {
     var ta = $('bk'); ta.value = buildBackup($('bkImgs').checked); ta.focus(); ta.select();
@@ -1960,19 +2168,20 @@ body.modal-open { overflow: hidden; }
     else { var old = yrs.filter(function (y) { return y < cur; }); sel.value = old.length ? old[old.length - 1] : cur; }
     refreshYearCounts();
     var n = storageChars(), pct = Math.min(100, Math.round(n / QUOTA_CHARS * 100));
-    $('clUse').textContent = 'Espaço usado neste navegador: cerca de ' + (n / 1048576).toFixed(1).replace('.', ',') + ' MB de 5 MB (' + pct + '%).';
+    var ib = 0; imgKeys().forEach(function (k) { ib += (imgGet(k) || '').length; });
+    $('clUse').textContent = 'Espaço usado neste navegador: cerca de ' + (n / 1048576).toFixed(1).replace('.', ',') + ' MB de 5 MB (' + pct + '%).' + (imgDB && ib ? ' As imagens (' + (ib / 1048576).toFixed(1).replace('.', ',') + ' MB) ficam à parte e não entram nesse limite.' : '');
     $('clMeter').style.width = pct + '%';
     $('clMeter').parentNode.classList.toggle('high', pct >= 80);
     var ul = $('clImgs'); ul.innerHTML = ''; var any = false;
     imgKeys().forEach(function (m) {
-      var img = load(K_IMG + m, null); if (!img) return; any = true;
+      var img = imgGet(m); if (!img) return; any = true;
       var li = document.createElement('li'); li.className = 'evrow';
-      var w = document.createElement('span'); w.className = 'when'; w.textContent = slotLabel(m);
+      var w = document.createElement('span'); w.className = 'when'; w.textContent = slotLabel(m) + (/^data:image\/gif/.test(img) ? ' · GIF' : '');
       var wh = document.createElement('span'); wh.className = 'what'; wh.textContent = '≈ ' + Math.round(img.length / 1024) + ' KB';
       var bt = document.createElement('span'); bt.className = 'btns';
       var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger'; rm.textContent = 'Remover'; rm.setAttribute('aria-label', 'Remover imagem de ' + slotLabel(m));
       rm.addEventListener('click', function () {
-        twoStep(rm, 'Confirmar?', function () { rmKey(K_IMG + m); rmKey(K_POS + m); delete dims[m]; render(); refreshCleanup(); toast('Imagem de ' + slotLabel(m).toLowerCase() + ' removida.'); });
+        twoStep(rm, 'Confirmar?', function () { imgDel(m); rmKey(K_POS + m); delete dims[m]; render(); refreshCleanup(); toast('Imagem de ' + slotLabel(m).toLowerCase() + ' removida.'); });
       });
       bt.appendChild(rm); li.appendChild(w); li.appendChild(wh); li.appendChild(bt); ul.appendChild(li);
     });
@@ -1990,7 +2199,9 @@ body.modal-open { overflow: hidden; }
   if (!meta || typeof meta !== 'object') meta = {};
   if (!meta.imgTs || typeof meta.imgTs !== 'object') meta.imgTs = {};
   if (!meta.dirtyImgs || typeof meta.dirtyImgs !== 'object') meta.dirtyImgs = {};
+  if (!meta.imgFmt || typeof meta.imgFmt !== 'object') meta.imgFmt = {};
   if (meta.auto === undefined) meta.auto = true;
+  if (meta.syncText === undefined) meta.syncText = false;   /* anotações e eventos ficam locais por padrão */
   var auth = load(K_AUTH, null);
   var busy = false, again = false, timer = null, rev = 0, mute = 0, conflict = null, sstate = 'off', smsg = '';
   function saveMeta() { save(K_SYNC, meta); }
@@ -2002,7 +2213,7 @@ body.modal-open { overflow: hidden; }
     else if (k.indexOf(K_IMG) === 0 || k.indexOf(K_POS) === 0) {
       var n = k.slice(K_IMG.length);
       if (!(SLOT_RE.test(n) || LEG_RE.test(n))) return;
-      meta.dirtyImgs[n] = 1;
+      if (k.indexOf(K_IMG) === 0) meta.dirtyImgs[n] = 2; else if (!meta.dirtyImgs[n]) meta.dirtyImgs[n] = 1;
     } else return;
     rev++; saveMeta(); schedule(4000); renderSyncUI();
   };
@@ -2047,7 +2258,7 @@ body.modal-open { overflow: hidden; }
   }
   function stateObj() { return JSON.parse(buildBackup(false)); }
   function conflictErr(why) { var e = new Error('conflito'); e.conflict = true; e.why = why; return e; }
-  function hasLocalData() { return Object.keys(notes).length > 0 || Object.keys(weekNotes).length > 0 || Object.keys(meta.dirtyImgs).length > 0 || imgKeys().some(function (i) { return !!load(K_IMG + i, null); }); }
+  function hasLocalData() { return Object.keys(notes).length > 0 || Object.keys(weekNotes).length > 0 || Object.keys(meta.dirtyImgs).length > 0 || imgKeys().some(function (i) { return !!imgGet(i); }); }
 
   async function pushState(cond) {
     var my = rev, body = stateObj(), out;
@@ -2080,35 +2291,83 @@ body.modal-open { overflow: hidden; }
       else throw conflictErr('Os dois lados foram alterados desde a última sincronização.');
     } else if (rts !== meta.stateTs) await pullState();
   }
+  /* imagens e GIFs ficam no Supabase Storage (bucket privado woke-media/<usuário>/<AAAA-MM>); a tabela guarda só os metadados */
+  function dataUrlToBlob(u) {
+    var i = u.indexOf(','), mime = u.slice(5, u.indexOf(';')) || 'image/jpeg', bin = atob(u.slice(i + 1)), a = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
+    return new Blob([a], { type: mime });
+  }
+  function blobToDataUrl(b) {
+    return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result)); }; r.onerror = function () { rej(new Error('Falha ao ler a imagem baixada.')); }; r.readAsDataURL(b); });
+  }
+  async function stErr(r) {
+    var t = ''; try { t = await r.text(); } catch (e) {}
+    if (/bucket not found/i.test(t) || r.status === 404) return 'O armazenamento de imagens não existe no Supabase. Rode de novo o supabase-setup.sql.';
+    if (r.status === 413 || /exceed|too large|maximum/i.test(t)) return 'A imagem passa do limite do servidor (5 MB).';
+    if (r.status === 401 || r.status === 403 || /row-level|policy|unauthorized/i.test(t)) return 'Sem permissão no armazenamento de imagens. Rode de novo o supabase-setup.sql.';
+    return 'Falha no armazenamento de imagens (erro ' + r.status + ').';
+  }
+  async function stReq(method, path, o) {
+    o = o || {};
+    var tk = await ensureToken(), h = { 'apikey': CFG.SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + tk };
+    if (o.ctype) h['Content-Type'] = o.ctype;
+    if (o.upsert) h['x-upsert'] = 'true';
+    try { return await fetch(String(CFG.SUPABASE_URL).replace(/\/+$/, '') + '/storage/v1/' + path, { method: method, headers: h, body: o.body }); }
+    catch (e) { var er = new Error('Sem conexão.'); er.net = true; throw er; }
+  }
+  async function stUpload(n, blob) {
+    var r = await stReq('POST', 'object/woke-media/' + auth.uid + '/' + n, { ctype: blob.type || 'application/octet-stream', upsert: true, body: blob });
+    if (!r.ok) throw new Error(await stErr(r));
+  }
+  async function stDownload(n) {
+    var r = await stReq('GET', 'object/authenticated/woke-media/' + auth.uid + '/' + n);
+    if (!r.ok) throw new Error(await stErr(r));
+    return r.blob();
+  }
+  async function stDelete(n) { try { await stReq('DELETE', 'object/woke-media/' + auth.uid + '/' + n); } catch (e) { if (e.net) throw e; } }
   async function syncImg(n, rts) {
-    var key = 'img:' + n, local = load(K_IMG + n, null), lts = meta.imgTs[n], changed = false;
-    if (meta.dirtyImgs[n] || (local && !rts && !lts)) {
+    var key = 'img:' + n, local = imgGet(n), lts = meta.imgTs[n], changed = false, dv = meta.dirtyImgs[n];
+    if (dv || (local && !rts && !lts)) {
       if (local) {
-        var out = await db('?on_conflict=user_id,key', { method: 'POST', body: [{ user_id: auth.uid, key: key, data: { img: local, pos: load(K_POS + n, null) } }], prefer: 'resolution=merge-duplicates,return=representation' });
-        meta.imgTs[n] = out[0].updated_at;
-      } else { if (rts) await db('?key=eq.' + encodeURIComponent(key), { method: 'DELETE' }); delete meta.imgTs[n]; }
+        var blob = dataUrlToBlob(local);
+        if (dv !== 1 || !lts || !meta.imgFmt[n]) await stUpload(n, blob);   /* dv 1 = só a posição mudou: não reenvia o arquivo */
+        var out = await db('?on_conflict=user_id,key', { method: 'POST', body: [{ user_id: auth.uid, key: key, data: { st: 1, mime: blob.type, size: blob.size, pos: load(K_POS + n, null) } }], prefer: 'resolution=merge-duplicates,return=representation' });
+        meta.imgTs[n] = out[0].updated_at; meta.imgFmt[n] = 1;
+      } else {
+        if (rts) { await db('?key=eq.' + encodeURIComponent(key), { method: 'DELETE' }); await stDelete(n); }
+        delete meta.imgTs[n]; delete meta.imgFmt[n];
+      }
       delete meta.dirtyImgs[n]; saveMeta();
     } else if (rts && rts !== lts) {
-      var rows = await db('?key=eq.' + encodeURIComponent(key) + '&select=data,updated_at');
-      if (rows.length && rows[0].data && typeof rows[0].data.img === 'string') {
-        mute++; try { save(K_IMG + n, rows[0].data.img); rmKey(K_POS + n); if (rows[0].data.pos) save(K_POS + n, rows[0].data.pos); } finally { mute--; }
+      var rows = await db('?key=eq.' + encodeURIComponent(key) + '&select=data,updated_at'), d = rows.length && rows[0].data, url = null;
+      if (d && typeof d.img === 'string') { url = d.img; delete meta.imgFmt[n]; }        /* formato antigo: imagem dentro da linha */
+      else if (d && d.st) {
+        var b = await stDownload(n);
+        url = await blobToDataUrl(b);
+        url = 'data:' + (d.mime || b.type || 'image/jpeg') + ';base64,' + url.slice(url.indexOf('base64,') + 7);
+        meta.imgFmt[n] = 1;
+      }
+      if (url) {
+        if (!/^data:image\/(jpeg|png|webp|gif);base64,/.test(url)) throw new Error('A imagem da nuvem está em formato inválido.');
+        mute++; try { imgSet(n, url); rmKey(K_POS + n); if (d.pos) save(K_POS + n, d.pos); } finally { mute--; }
         meta.imgTs[n] = rows[0].updated_at; saveMeta(); changed = true;
       }
     } else if (!rts && lts) {
-      mute++; try { rmKey(K_IMG + n); rmKey(K_POS + n); } finally { mute--; }
-      delete meta.imgTs[n]; saveMeta(); changed = true;
+      mute++; try { imgDel(n); rmKey(K_POS + n); } finally { mute--; }
+      delete meta.imgTs[n]; delete meta.imgFmt[n]; saveMeta(); changed = true;
     }
     return changed;
   }
   async function runSync() {
     if (!SB_ON || !auth) { setStatus('off'); return; }
     if (conflict) { setStatus('conflict'); return; }
+    if (!imgReady) { schedule(500); return; }
     if (busy) { again = true; return; }
     busy = true; setStatus('busy');
     try {
       var rows = await db('?select=key,updated_at'), rt = {};
       rows.forEach(function (r) { rt[r.key] = r.updated_at; });
-      await syncState(rt.state);
+      if (meta.syncText) await syncState(rt.state);
       var imgChanged = false;
       var ik = {};
       imgKeys().concat(Object.keys(meta.imgTs), Object.keys(meta.dirtyImgs)).forEach(function (x) { ik[x] = 1; });
@@ -2179,18 +2438,18 @@ body.modal-open { overflow: hidden; }
 
   function fmtHM(ts) { var d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function setStatus(st) { sstate = st; renderSyncUI(); }
-  function pendingCount() { return (meta.dirty ? 1 : 0) + Object.keys(meta.dirtyImgs).length; }
+  function pendingCount() { return (meta.syncText && meta.dirty ? 1 : 0) + Object.keys(meta.dirtyImgs).length; }
   function renderSyncUI() {
     var dot = $('syDot'); if (!dot) return;
     var on = SB_ON && !!auth, st = on ? (sstate === 'ok' && pendingCount() ? 'pending' : sstate) : 'off';
-    dot.hidden = !on; dot.setAttribute('data-s', st);
+    dot.hidden = !on; dot.setAttribute('data-s', st); updateLocalChip();
     var TXT = { ok: 'Sincronizado', busy: 'Sincronizando…', offline: 'Sem conexão', pending: 'Alterações pendentes', conflict: 'Conflito na sincronização', err: 'Erro na sincronização', auth: 'Entre de novo', off: '' };
     dot.title = TXT[st] || '';
     $('dataOpen').title = on ? 'Armazenamento · Nuvem: ' + TXT[st] : '';
     $('syOff').hidden = SB_ON; $('syLogin').hidden = !SB_ON || !!auth || !!recTok; $('syReset').hidden = !SB_ON || !recTok; $('syIn').hidden = !on || !!recTok;
     if (on) {
       $('syMail').textContent = auth.email || '';
-      $('syAuto').checked = meta.auto !== false;
+      $('syAuto').checked = meta.auto !== false; $('syText').checked = !!meta.syncText;
       var t = '';
       if (sstate === 'busy') t = 'Sincronizando…';
       else if (sstate === 'offline') t = 'Sem conexão. As alterações ficam salvas aqui e serão enviadas quando a internet voltar.';
@@ -2260,7 +2519,7 @@ body.modal-open { overflow: hidden; }
       if (!r.ok) { syMsg(sbErr(r)); return; }
       if (!r.data || !r.data.access_token) { syMsg('Conta criada. Confirme o e-mail que o Supabase enviou e depois toque em Entrar.'); return; }
       var a = authFrom(r.data, email);
-      if (meta.uid && meta.uid !== a.uid) { meta.stateTs = null; meta.imgTs = {}; meta.force = false; meta.dirty = hasLocalData() || meta.dirty; }
+      if (meta.uid && meta.uid !== a.uid) { meta.stateTs = null; meta.imgTs = {}; meta.imgFmt = {}; meta.force = false; meta.dirty = hasLocalData() || meta.dirty; }
       setAuth(a); $('syPass').value = ''; conflict = null; sstate = 'busy'; saveMeta(); renderSyncUI(); runSync();
     } catch (e) { syMsg(e.net ? 'Sem conexão. Entrar exige internet.' : (e.message || 'Falha ao entrar.')); }
     finally { $('syIn1').disabled = $('syUp1').disabled = false; }
@@ -2268,6 +2527,11 @@ body.modal-open { overflow: hidden; }
   $('syLogin').addEventListener('submit', function (e) { e.preventDefault(); doAuth(false); });
   $('syUp1').addEventListener('click', function () { doAuth(true); });
   $('syNow').addEventListener('click', function () { syMsg(''); conflict ? setStatus('conflict') : runSync(); });
+  $('syText').addEventListener('change', function () {
+    meta.syncText = $('syText').checked; if (!meta.syncText) conflict = null; saveMeta(); renderSyncUI();
+    if (meta.syncText) schedule(300);
+    toast(meta.syncText ? 'Anotações e eventos agora sincronizam com a nuvem.' : 'Anotações e eventos ficam só neste aparelho.');
+  });
   $('syAuto').addEventListener('change', function () { meta.auto = $('syAuto').checked; saveMeta(); if (meta.auto) schedule(500); });
   $('syOut').addEventListener('click', function () {
     var tk = auth && auth.at; setAuth(null); conflict = null; clearTimeout(timer); sstate = 'off'; syMsg('');
@@ -2315,14 +2579,14 @@ body.modal-open { overflow: hidden; }
   });
   $('clImgAll').addEventListener('click', function () {
     twoStep(this, 'Confirmar remoção de todas?', function () {
-      imgKeys().forEach(function (i) { rmKey(K_IMG + i); rmKey(K_POS + i); }); dims = {};
+      imgKeys().forEach(function (i) { imgDel(i); rmKey(K_POS + i); }); dims = {};
       render(); refreshCleanup(); toast('Imagens removidas.');
     });
   });
 
   resetForm(); renderEvList();
   render();
-  setTimeout(checkLegacy, 700);
+  initImgs();
 })();
 </script>
 
