@@ -637,7 +637,7 @@ body.modal-open { overflow: hidden; }
           <p>Juntar mantém as anotações e eventos dos dois lados (o que foi apagado em um lado pode voltar). As outras duas opções substituem o outro lado.</p>
           <div class="actions"><button class="btn" id="syCopy" type="button">Baixar cópia deste aparelho (.json)</button></div>
         </div>
-        <p>Imagens e GIFs dos meses sincronizam com a nuvem. Anotações e eventos ficam só neste aparelho, a menos que você ligue a opção abaixo.</p>
+        <p>Imagens, GIFs, anotações e eventos sincronizam com a nuvem. Se preferir manter anotações e eventos só neste aparelho, desmarque a opção abaixo.</p>
         <label class="check" for="syText"><input id="syText" type="checkbox"> Sincronizar também anotações e eventos</label>
         <label class="check" for="syAuto"><input id="syAuto" type="checkbox"> Sincronizar automaticamente</label>
         <div class="actions">
@@ -2201,7 +2201,7 @@ body.modal-open { overflow: hidden; }
   if (!meta.dirtyImgs || typeof meta.dirtyImgs !== 'object') meta.dirtyImgs = {};
   if (!meta.imgFmt || typeof meta.imgFmt !== 'object') meta.imgFmt = {};
   if (meta.auto === undefined) meta.auto = true;
-  if (meta.syncText === undefined) meta.syncText = false;   /* anotações e eventos ficam locais por padrão */
+  if (meta.syncTextV !== 2) { meta.syncText = true; meta.syncTextV = 2; }   /* anotações e eventos sincronizam por padrão (dá para desligar na aba Nuvem) */
   var auth = load(K_AUTH, null);
   var busy = false, again = false, timer = null, rev = 0, mute = 0, conflict = null, sstate = 'off', smsg = '';
   function saveMeta() { save(K_SYNC, meta); }

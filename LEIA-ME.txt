@@ -83,3 +83,6 @@ Se o navegador não tiver espaço para guardar uma imagem, abre o menu de apagar
 AVISO "SÓ NESTE APARELHO": com a nuvem configurada mas sem login, o banner mostra um selo
 "Só neste aparelho · entrar na nuvem" (toque para abrir o login) e, ao enviar uma imagem/GIF, aparece um aviso.
 Ao entrar na conta, as imagens locais são enviadas ao Supabase automaticamente.
+
+PADRÃO ATUAL: com a conta conectada, imagens, GIFs, anotações e eventos sincronizam (a opção
+"Sincronizar também anotações e eventos" em Armazenamento > Nuvem já vem marcada; desmarque para manter só neste aparelho).
