@@ -1,5 +1,5 @@
 # Agenda WOKE
-Você já viu um canal de reaçã de direita, como Central, Nomad404 ou Um Cara qUaLqUeR, e ao ouvir o termo "agenda woke" sempre teve vontade de ter uma agenda dessa marca?
+Você já viu um canal de reaçã de direita, como Central, Nomad404, Tragicomico ou Um Cara qUaLqUeR, e ao ouvir o termo "agenda woke" sempre teve vontade de ter uma agenda dessa marca?
 
 **Agora você pode ter uma!**
 
@@ -13,9 +13,11 @@ Queria quer algo mais a minha cara, mesmo que criatividade não seja o forte do 
 Se por ventura o projeto tomar outra proporções e sair de algo pessoal meu, eu pretendo sim refazer com o dedo humano maior.
 
 ## Teu calendário, tuas regras
-Adiciona imagens de seu gosto, faça suas anotações e sinta-se a vontade! Aqui é você que manda! Se a demanda crescer é possivel que eu adicione mais ferramentas que deixe o calendario ainda mais customizável, mas não deixe as limitações falarem mais alto! 
+Adiciona imagens de seu gosto, faça suas anotações e sinta-se a vontade! Aqui é você que manda! Se a demanda crescer é possivel que eu adicione mais ferramentas que deixe o calendario ainda mais customizável, mas não deixe as limitações falarem mais alto!
 
 ![](<prints/print1.png>)
+
+E Agora uma novidade, você pode adicionar gifs nas capas mensais. E para não se preocupar com as limitações de 5mb do Localstorage, os dados da imagens foram pro supabase, liberando mais espaços pra anotações.
 
 O sistema de anotações presentes é inspirado na matriz de eisenhower, só que simplificado:
 - Prioridade Maxima: Atividades que merecem o maximo de sua atenção e que não podem ser adiadas. Proximo do Importante e Urgente
