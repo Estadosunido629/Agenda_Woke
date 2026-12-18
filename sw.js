@@ -3,7 +3,7 @@
    Ao alterar qualquer arquivo do app, aumente CACHE_VERSION.
    Ao trocar ícones, mude também o nome dos arquivos (ex.: icon-192-v4.png) e a lista abaixo,
    porque o Chrome guarda ícones por endereço. */
-const CACHE_VERSION = 'woke-v19';
+const CACHE_VERSION = 'woke-v21';
 const SHELL = [
   './',
   './index.html',

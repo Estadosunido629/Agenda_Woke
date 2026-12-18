@@ -97,6 +97,27 @@ button { cursor: pointer; }
 .banner small { display: block; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; opacity: .85; margin-bottom: 6px; }
 .banner .hint { font-family: var(--font-mono); font-size: 12px; opacity: .85; max-width: 36ch; }
 .banner-actions { position: absolute; right: 12px; bottom: 12px; z-index: 3; }
+.btn.cap-ready { position: relative; }
+.btn.cap-ready::after { content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--feriado); border: 2px solid var(--bg); }
+#capModal h4.caph { margin: 6px 0 0; font-size: 14px; }
+#capModal p { margin: 0; line-height: 1.45; }
+.capnext { border: 1px solid var(--ink); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.captimer { font-family: var(--font-mono); font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.caplist .evrow { grid-template-columns: 1fr auto; }
+.caplist .what { flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
+.caplist .sub { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+.capform { display: flex; flex-direction: column; gap: 12px; }
+.capform textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--ink); width: 100%; resize: vertical; }
+.capform input[type=file] { padding: 8px; }
+.capfiles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.capfiles li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; overflow-wrap: anywhere; }
+.capwarn { font-size: 13px; color: var(--muted); }
+.capbody { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 15px; line-height: 1.5; }
+.capmedia { display: flex; flex-direction: column; gap: 12px; }
+.capmedia img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+.capmedia .capfile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 14px; overflow-wrap: anywhere; }
+.capmedia a { color: var(--ink); }
+#capMsg { color: var(--holiday); }
 .bn-local { position: absolute; right: 12px; top: 12px; z-index: 3; max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.55); background: rgba(0,0,0,.5); color: #fff; font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; backdrop-filter: blur(4px); }
 .bn-local:hover { background: rgba(0,0,0,.7); }
 .banner.editing .bn-local { display: none; }
@@ -478,6 +499,7 @@ body.modal-open { overflow: hidden; }
     </div>
     <div class="bar-right">
       <button class="btn" id="evOpen" type="button">Eventos</button>
+      <button class="btn" id="capOpen" type="button">Cápsula do tempo</button>
       <button class="btn" id="dataOpen" type="button">Armazenamento<i class="syncdot" id="syDot" data-s="off" hidden></i></button>
       <label class="jump" for="jump">Ir para <input id="jump" type="date"></label>
       <div class="seg" role="group" aria-label="Primeiro dia da semana">
@@ -531,6 +553,72 @@ body.modal-open { overflow: hidden; }
       </select>
     </div>
     <ul class="evlist" id="evList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="capModal" hidden>
+    <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="capTitleH" tabindex="-1">
+      <div class="mhead">
+        <h3 id="capTitleH">Cápsula do tempo</h3>
+        <button class="btn" id="capClose" type="button" data-close>Fechar</button>
+      </div>
+      <div class="mbody" id="capBody">
+        <div id="capGate" hidden>
+          <p id="capGateTxt"></p>
+          <div class="actions"><button class="btn primary" id="capGoLogin" type="button" hidden>Entrar na nuvem</button></div>
+        </div>
+        <div id="capMain" hidden>
+          <div class="capnext" id="capNext" hidden>
+            <small>Próxima a abrir</small>
+            <b id="capNextTitle"></b>
+            <div class="captimer" id="capNextTime" role="timer"></div>
+            <small id="capNextDate"></small>
+          </div>
+          <div id="capListView">
+            <h4 class="caph">Minhas cápsulas</h4>
+            <ul class="evlist caplist" id="capList"></ul>
+            <p id="capEmpty" hidden>Você ainda não tem cápsulas. Crie a primeira abaixo.</p>
+            <h4 class="caph">Nova cápsula</h4>
+            <form class="capform" id="capForm" autocomplete="off" novalidate>
+              <label class="field" for="capName">Título<input id="capName" type="text" maxlength="80" placeholder="Ex.: Carta para mim em 2027"></label>
+              <label class="field" for="capWhen">Abrir em<input id="capWhen" type="datetime-local"></label>
+              <label class="field" for="capText">Texto (opcional se enviar arquivos)<textarea id="capText" rows="5" maxlength="20000" placeholder="Escreva aqui para o seu eu do futuro…"></textarea></label>
+              <div class="field">
+                <span>Arquivos: PDF, JPG, PNG, WebP ou GIF (até 5 arquivos, 10 MB cada)</span>
+                <input id="capFiles" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.pdf">
+                <ul class="capfiles" id="capFileList"></ul>
+              </div>
+              <p class="capwarn">Depois de lacrada, a cápsula <b>não pode ser aberta nem cancelada</b> antes da data. A data vale pelo relógio do servidor, então mudar a hora do aparelho não adianta.</p>
+              <div class="actions"><button class="btn primary" id="capSeal" type="submit">Lacrar cápsula</button></div>
+            </form>
+          </div>
+          <div id="capDetail" hidden>
+            <div class="actions"><button class="btn" id="capBack" type="button">← Voltar</button></div>
+            <h4 class="caph" id="capDTitle"></h4>
+            <small id="capDMeta"></small>
+            <div class="capbody" id="capDText"></div>
+            <div class="capmedia" id="capDFiles"></div>
+            <div class="actions"><button class="btn danger" id="capDel" type="button">Apagar esta cápsula</button></div>
+          </div>
+        </div>
+        <p id="capMsg" role="status"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="capDueModal" hidden>
+    <div class="mcard" role="alertdialog" aria-modal="true" aria-labelledby="capDueH" aria-describedby="capDueTxt" tabindex="-1">
+      <div class="mhead"><h3 id="capDueH">Sua cápsula do tempo chegou</h3></div>
+      <div class="mbody">
+        <b id="capDueName"></b>
+        <p id="capDueTxt"></p>
+        <p>Quer abrir agora?</p>
+        <div class="actions">
+          <button class="btn primary" id="capDueOpen" type="button">Abrir agora</button>
+          <button class="btn" id="capDueLater" type="button" data-close>Depois</button>
+        </div>
+        <small>Se escolher "Depois", ela continua esperando por você: o botão "Cápsula do tempo" fica com uma bolinha vermelha.</small>
       </div>
     </div>
   </div>
@@ -2443,6 +2531,7 @@ body.modal-open { overflow: hidden; }
     var dot = $('syDot'); if (!dot) return;
     var on = SB_ON && !!auth, st = on ? (sstate === 'ok' && pendingCount() ? 'pending' : sstate) : 'off';
     dot.hidden = !on; dot.setAttribute('data-s', st); updateLocalChip();
+    if (typeof capRender === 'function') { if (!on) { capList = []; capLoaded = false; } if (openModal === $('capModal')) capRender(); else capBadge(); }
     var TXT = { ok: 'Sincronizado', busy: 'Sincronizando…', offline: 'Sem conexão', pending: 'Alterações pendentes', conflict: 'Conflito na sincronização', err: 'Erro na sincronização', auth: 'Entre de novo', off: '' };
     dot.title = TXT[st] || '';
     $('dataOpen').title = on ? 'Armazenamento · Nuvem: ' + TXT[st] : '';
@@ -2520,6 +2609,7 @@ body.modal-open { overflow: hidden; }
       if (!r.data || !r.data.access_token) { syMsg('Conta criada. Confirme o e-mail que o Supabase enviou e depois toque em Entrar.'); return; }
       var a = authFrom(r.data, email);
       if (meta.uid && meta.uid !== a.uid) { meta.stateTs = null; meta.imgTs = {}; meta.imgFmt = {}; meta.force = false; meta.dirty = hasLocalData() || meta.dirty; }
+      setTimeout(function () { if (!capLoaded) capSyncTime().then(function () { return capLoad(true); }); }, 1800);
       setAuth(a); $('syPass').value = ''; conflict = null; sstate = 'busy'; saveMeta(); renderSyncUI(); runSync();
     } catch (e) { syMsg(e.net ? 'Sem conexão. Entrar exige internet.' : (e.message || 'Falha ao entrar.')); }
     finally { $('syIn1').disabled = $('syUp1').disabled = false; }
@@ -2555,6 +2645,247 @@ body.modal-open { overflow: hidden; }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - (meta.last || 0) > 60000) schedule(400); });
   setInterval(function () { schedule(0); }, 5 * 60 * 1000);
   renderSyncUI(); schedule(1200);
+
+
+  /* ---------- cápsula do tempo (só com login; dados no Supabase; abertura liberada pelo servidor) ---------- */
+  var CAP_MAX_FILES = 5, CAP_MAX_BYTES = 10 * 1024 * 1024, CAP_OK = /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/;
+  var capSrvOff = 0, capList = [], capTick = null, capSel = [], capUrls = [], capBusy = false, capCur = null, capLoaded = false;
+  function capNow() { return Date.now() + capSrvOff; }
+  function capFmtDT(ms) { try { return new Date(ms).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' }); } catch (e) { return new Date(ms).toString(); } }
+  function capFmtLeft(ms) {
+    if (ms <= 0) return 'agora';
+    var s = Math.floor(ms / 1000), d = Math.floor(s / 86400); s -= d * 86400;
+    var h = Math.floor(s / 3600); s -= h * 3600; var m = Math.floor(s / 60); s -= m * 60;
+    var p = [];
+    if (d) p.push(d + (d === 1 ? ' dia' : ' dias'));
+    p.push(h + ' h'); p.push(m + ' min'); p.push(s + ' s');
+    return p.join(', ').replace(/, ([^,]*)$/, ' e $1');
+  }
+  function capUuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
+  function capErr(r) {
+    var m = (r.data && (r.data.message || r.data.msg || r.data.error)) || '';
+    if (/does not exist|PGRST20[2-5]|Could not find the (table|function)|schema cache/i.test(m + ' ' + (r.data && r.data.code || ''))) return 'A cápsula do tempo ainda não está instalada no Supabase. Rode de novo o supabase-setup.sql.';
+    return sbErr(r);
+  }
+  async function capRest(method, path, o) {
+    o = o || {}; o.method = method; o.token = await ensureToken();
+    var r = await sbReq('/rest/v1' + path, o);
+    if (r.status === 401) { auth.exp = 0; o.token = await ensureToken(); r = await sbReq('/rest/v1' + path, o); }
+    if (!r.ok) throw new Error(capErr(r));
+    return r.data;
+  }
+  function capMsg(t) { $('capMsg').textContent = t || ''; }
+  function capGateState() {
+    if (!SB_ON) return { txt: 'A cápsula do tempo guarda os dados no Supabase. Preencha o config.js com a URL e a chave do projeto (veja o LEIA-ME).', login: false };
+    if (!auth) return { txt: 'A cápsula do tempo só funciona com login, porque os dados ficam no Supabase. Entre na sua conta para criar e abrir cápsulas.', login: true };
+    return null;
+  }
+  function capRevoke() { capUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); capUrls = []; }
+  async function capSyncTime() {
+    try { var t = await capRest('POST', '/rpc/woke_now', { body: {} }); var ms = Date.parse(t); if (!isNaN(ms)) capSrvOff = ms - Date.now(); } catch (e) {}
+  }
+  async function capLoad(silent) {
+    try {
+      capList = await capRest('GET', '/woke_capsules?select=id,title,open_at,created_at,n_files,has_text&order=open_at.asc') || [];
+      capLoaded = true; if (!silent) capMsg('');
+    } catch (e) {
+      if (!silent) capMsg(e.net ? 'Sem conexão. A cápsula do tempo precisa de internet.' : (e.auth ? 'Entre de novo na sua conta.' : e.message));
+    }
+    capBadge();
+  }
+  /* aviso quando a hora chega: pergunta se quer abrir */
+  var capAsked = load('woke:cap:asked', []), capDue = null;
+  if (!Array.isArray(capAsked)) capAsked = [];
+  function capMarkAsked(id) { if (capAsked.indexOf(id) < 0) { capAsked.push(id); if (capAsked.length > 300) capAsked.shift(); save('woke:cap:asked', capAsked); } }
+  function capPrompt(c) {
+    capDue = c; capMarkAsked(c.id);
+    var now = capNow(), others = capList.filter(function (x) { return x.id !== c.id && Date.parse(x.open_at) <= now && capAsked.indexOf(x.id) < 0; }).length;
+    $('capDueName').textContent = c.title;
+    $('capDueTxt').textContent = 'Ela foi lacrada em ' + capFmtDT(Date.parse(c.created_at)) + ' e estava marcada para ' + capFmtDT(Date.parse(c.open_at)) + '.' + (others ? ' Há mais ' + others + (others === 1 ? ' cápsula pronta' : ' cápsulas prontas') + ' depois desta.' : '');
+    showModal('capDueModal', $('capDueOpen'));
+  }
+  function capWatch() {
+    if (capDue && openModal !== $('capDueModal')) capDue = null;
+    if (!auth || !capLoaded || !capList.length || capDue) return;
+    if (openModal && openModal !== $('capModal')) return;      /* não interrompe outra janela aberta */
+    var now = capNow(), c = null;
+    for (var i = 0; i < capList.length; i++) if (Date.parse(capList[i].open_at) <= now && capAsked.indexOf(capList[i].id) < 0) { c = capList[i]; break; }
+    if (c) capPrompt(c);
+  }
+  function capBadge() {
+    var ready = auth && (capList || []).some(function (c) { return Date.parse(c.open_at) <= capNow(); });
+    $('capOpen').classList.toggle('cap-ready', !!ready);
+    $('capOpen').title = ready ? 'Tem cápsula pronta para abrir!' : '';
+  }
+  function capRender() {
+    var g = capGateState();
+    $('capGate').hidden = !g; $('capMain').hidden = !!g;
+    if (g) { $('capGateTxt').textContent = g.txt; $('capGoLogin').hidden = !g.login; return; }
+    var now = capNow(), sealed = capList.filter(function (c) { return Date.parse(c.open_at) > now; });
+    var nx = sealed[0];
+    $('capNext').hidden = !nx;
+    if (nx) {
+      $('capNextTitle').textContent = nx.title;
+      $('capNextTime').setAttribute('data-open', Date.parse(nx.open_at));
+      $('capNextTime').textContent = capFmtLeft(Date.parse(nx.open_at) - now);
+      $('capNextDate').textContent = 'Abre em ' + capFmtDT(Date.parse(nx.open_at));
+    }
+    $('capEmpty').hidden = !!capList.length || !capLoaded;
+    var ul = $('capList'); ul.innerHTML = '';
+    capList.forEach(function (c) {
+      var at = Date.parse(c.open_at), isSealed = at > now;
+      var li = document.createElement('li'); li.className = 'evrow';
+      var wh = document.createElement('span'); wh.className = 'what';
+      var t = document.createElement('b'); t.textContent = c.title;
+      var sub = document.createElement('span'); sub.className = 'sub';
+      if (isSealed) { sub.textContent = 'Lacrada · faltam ' + capFmtLeft(at - now); sub.setAttribute('data-open', at); sub.setAttribute('data-pre', 'Lacrada · faltam '); }
+      else sub.textContent = 'Pronta desde ' + capFmtDT(at);
+      var s2 = document.createElement('span'); s2.className = 'sub'; s2.textContent = 'Abre em ' + capFmtDT(at) + ' · ' + (c.has_text ? 'texto' : '') + (c.has_text && c.n_files ? ' + ' : '') + (c.n_files ? c.n_files + (c.n_files === 1 ? ' arquivo' : ' arquivos') : '');
+      wh.appendChild(t); wh.appendChild(sub); wh.appendChild(s2);
+      var bt = document.createElement('span'); bt.className = 'btns';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (isSealed ? '' : ' primary');
+      b.textContent = isSealed ? 'Lacrada' : 'Abrir'; b.disabled = isSealed;
+      if (isSealed) b.setAttribute('aria-label', 'Cápsula ' + c.title + ' ainda lacrada');
+      else b.addEventListener('click', function () { capOpenDetail(c); });
+      bt.appendChild(b); li.appendChild(wh); li.appendChild(bt); ul.appendChild(li);
+    });
+    capBadge();
+  }
+  function capStartTick() {
+    if (capTick) return;
+    capTick = setInterval(function () {
+      if (openModal !== $('capModal')) { clearInterval(capTick); capTick = null; return; }
+      var now = capNow(), reopen = false;
+      Array.prototype.forEach.call($('capModal').querySelectorAll('[data-open]'), function (el) {
+        var left = +el.getAttribute('data-open') - now;
+        if (left <= 0) { reopen = true; return; }
+        el.textContent = (el.getAttribute('data-pre') || '') + capFmtLeft(left);
+      });
+      if (reopen && $('capDetail').hidden) { capRender(); toast('Uma cápsula do tempo já pode ser aberta!', 5000); }
+    }, 1000);
+  }
+  async function capEnter() {
+    capMsg(''); capRevoke(); $('capDetail').hidden = true; $('capListView').hidden = false;
+    capRender();
+    if (capGateState()) return;
+    var m = new Date(Date.now() + 120000); m.setSeconds(0, 0);
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    $('capWhen').min = m.getFullYear() + '-' + pad(m.getMonth() + 1) + '-' + pad(m.getDate()) + 'T' + pad(m.getHours()) + ':' + pad(m.getMinutes());
+    await capSyncTime(); await capLoad(false); capRender(); capStartTick();
+  }
+  function capSelRender() {
+    var ul = $('capFileList'); ul.innerHTML = '';
+    capSel.forEach(function (f, i) {
+      var li = document.createElement('li');
+      var n = document.createElement('span'); n.textContent = f.name + ' (' + fmtMB(f.size) + ' MB)';
+      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn'; rm.textContent = 'Tirar'; rm.setAttribute('aria-label', 'Tirar ' + f.name);
+      rm.addEventListener('click', function () { capSel.splice(i, 1); capSelRender(); });
+      li.appendChild(n); li.appendChild(rm); ul.appendChild(li);
+    });
+  }
+  function capFileType(f) { return f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : ''); }
+  $('capFiles').addEventListener('change', function (ev) {
+    var list = Array.prototype.slice.call(ev.target.files || []); ev.target.value = ''; capMsg('');
+    list.forEach(function (f) {
+      var t = capFileType(f);
+      if (!CAP_OK.test(t)) { capMsg('"' + f.name + '" não é PDF nem imagem (JPG, PNG, WebP ou GIF).'); return; }
+      if (f.size > CAP_MAX_BYTES) { capMsg('"' + f.name + '" tem ' + fmtMB(f.size) + ' MB. O limite é 10 MB por arquivo.'); return; }
+      if (capSel.length >= CAP_MAX_FILES) { capMsg('No máximo ' + CAP_MAX_FILES + ' arquivos por cápsula.'); return; }
+      capSel.push(f);
+    });
+    capSelRender();
+  });
+  function capSafe(n) { return String(n).replace(/[^A-Za-z0-9._-]+/g, '_').slice(-60) || 'arquivo'; }
+  function capCheck() {
+    var title = $('capName').value.trim(), when = $('capWhen').value, body = $('capText').value;
+    if (!title) { capMsg('Dê um título para a cápsula.'); return false; }
+    if (!when) { capMsg('Escolha o dia e a hora de abertura.'); return false; }
+    var at = new Date(when).getTime();
+    if (isNaN(at) || at <= capNow() + 60000) { capMsg('A data de abertura precisa estar no futuro (pelo menos 1 minuto).'); return false; }
+    if (!body.trim() && !capSel.length) { capMsg('Escreva um texto ou envie pelo menos um arquivo.'); return false; }
+    capMsg(''); return true;
+  }
+  async function capCreate() {
+    if (capBusy || !capCheck()) return;
+    var title = $('capName').value.trim(), when = $('capWhen').value, body = $('capText').value, at = new Date(when).getTime();
+    capBusy = true; $('capSeal').disabled = true; capMsg('');
+    var id = capUuid(), up = [], meta = [];
+    try {
+      for (var i = 0; i < capSel.length; i++) {
+        var f = capSel[i], t = capFileType(f), path = auth.uid + '/' + id + '/' + (i + 1) + '-' + capSafe(f.name);
+        capMsg('Enviando arquivo ' + (i + 1) + ' de ' + capSel.length + '…');
+        var r = await stReq('POST', 'object/woke-capsules/' + path, { ctype: t, body: f });
+        if (!r.ok) throw new Error(await stErr(r));
+        up.push(path); meta.push({ path: path, name: f.name, type: t, size: f.size });
+      }
+      capMsg('Lacrando…');
+      await capRest('POST', '/rpc/woke_capsule_create', { body: { p_id: id, p_title: title, p_open_at: new Date(at).toISOString(), p_body: body, p_files: meta } });
+      capSel = []; capSelRender(); $('capName').value = ''; $('capWhen').value = ''; $('capText').value = '';
+      capMsg(''); toast('Cápsula lacrada! Ela abre em ' + capFmtDT(at) + '.', 5000);
+      await capLoad(false); capRender();
+    } catch (e) {
+      for (var j = 0; j < up.length; j++) { try { await stReq('DELETE', 'object/woke-capsules/' + up[j]); } catch (x) {} }
+      capMsg(e.net ? 'Sem conexão. Nada foi lacrado; tente de novo com internet.' : (e.message || 'Falha ao lacrar a cápsula.'));
+    } finally { capBusy = false; $('capSeal').disabled = false; }
+  }
+  $('capForm').addEventListener('submit', function (e) { e.preventDefault(); if (capBusy || !capCheck()) return; twoStep($('capSeal'), 'Confirmar: lacrar mesmo?', capCreate); });
+  async function capOpenDetail(c) {
+    capMsg('Abrindo…'); capRevoke();
+    try {
+      var rows = await capRest('GET', '/woke_capsule_content?capsule_id=eq.' + encodeURIComponent(c.id) + '&select=body,files');
+      if (!rows || !rows.length) { capMsg('O servidor ainda não liberou esta cápsula. Tente de novo em instantes.'); await capSyncTime(); capRender(); return; }
+      capCur = c; var d = rows[0];
+      $('capListView').hidden = true; $('capDetail').hidden = false; capMsg('');
+      $('capDTitle').textContent = c.title;
+      $('capDMeta').textContent = 'Lacrada em ' + capFmtDT(Date.parse(c.created_at)) + ' · aberta a partir de ' + capFmtDT(Date.parse(c.open_at));
+      $('capDText').textContent = d.body || ''; $('capDText').hidden = !d.body;
+      var box = $('capDFiles'); box.innerHTML = '';
+      var files = Array.isArray(d.files) ? d.files : [];
+      for (var i = 0; i < files.length; i++) {
+        var fl = files[i], wrap = document.createElement('div');
+        var r = await stReq('GET', 'object/authenticated/woke-capsules/' + fl.path);
+        if (!r.ok) { wrap.className = 'capfile'; wrap.textContent = fl.name + ': não consegui baixar (' + r.status + ').'; box.appendChild(wrap); continue; }
+        var blob = new Blob([await r.arrayBuffer()], { type: fl.type || 'application/octet-stream' }), url = URL.createObjectURL(blob); capUrls.push(url);
+        if (/^image\//.test(fl.type)) {
+          var im = document.createElement('img'); im.src = url; im.alt = fl.name; box.appendChild(im);
+        } else {
+          wrap.className = 'capfile';
+          var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF: ' + fl.name;
+          var dl = document.createElement('a'); dl.href = url; dl.download = fl.name; dl.textContent = '(baixar)';
+          wrap.appendChild(a); wrap.appendChild(dl); box.appendChild(wrap);
+        }
+      }
+    } catch (e) { capMsg(e.net ? 'Sem conexão.' : (e.message || 'Falha ao abrir.')); }
+  }
+  $('capBack').addEventListener('click', function () { capRevoke(); capCur = null; $('capDetail').hidden = true; $('capListView').hidden = false; capMsg(''); capRender(); });
+  $('capDel').addEventListener('click', function () {
+    var btn = this;
+    twoStep(btn, 'Apagar para sempre?', async function () {
+      if (!capCur) return;
+      try {
+        var rows = await capRest('GET', '/woke_capsule_content?capsule_id=eq.' + encodeURIComponent(capCur.id) + '&select=files');
+        var files = (rows && rows[0] && rows[0].files) || [];
+        for (var i = 0; i < files.length; i++) { try { await stReq('DELETE', 'object/woke-capsules/' + files[i].path); } catch (e) {} }
+        await capRest('DELETE', '/woke_capsules?id=eq.' + encodeURIComponent(capCur.id));
+        toast('Cápsula apagada.'); capRevoke(); capCur = null; $('capDetail').hidden = true; $('capListView').hidden = false;
+        await capLoad(false); capRender();
+      } catch (e) { capMsg(e.message || 'Falha ao apagar.'); }
+    });
+  });
+  $('capOpen').addEventListener('click', function () { showModal('capModal', $('capClose')); capEnter(); });
+  $('capGoLogin').addEventListener('click', function () { setTab('sy'); showModal('dataModal', $('syEmail')); });
+  $('capModal').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-close]')) capRevoke(); });
+  setInterval(function () { if (auth) { if (openModal !== $('capModal')) capBadge(); } }, 60000);
+  setInterval(capWatch, 1000);
+  $('capDueOpen').addEventListener('click', function () {
+    var c = capDue; if (!c) return;
+    showModal('capModal', $('capClose'));
+    capEnter().then(function () { var cc = capList.filter(function (x) { return x.id === c.id; })[0]; if (cc && Date.parse(cc.open_at) <= capNow()) capOpenDetail(cc); });
+  });
+  setTimeout(function () { if (SB_ON && auth) { capSyncTime().then(function () { return capLoad(true); }); } }, 2500);
 
   function setTab(name) {
     var boxes = { bk: 'bkBox', sy: 'syBox', cl: 'clBox' }, tabs = { bk: 'tabBk', sy: 'tabSy', cl: 'tabCl' };

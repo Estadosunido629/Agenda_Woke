@@ -86,3 +86,16 @@ Ao entrar na conta, as imagens locais são enviadas ao Supabase automaticamente.
 
 PADRÃO ATUAL: com a conta conectada, imagens, GIFs, anotações e eventos sincronizam (a opção
 "Sincronizar também anotações e eventos" em Armazenamento > Nuvem já vem marcada; desmarque para manter só neste aparelho).
+
+CÁPSULA DO TEMPO (botão "Cápsula do tempo" no topo; só com login)
+- Crie uma cápsula com título, texto e/ou arquivos (PDF, JPG, PNG, WebP, GIF; até 5 arquivos de 10 MB) e escolha a data/hora de abertura.
+- Antes da data ela fica lacrada: o menu mostra quanto tempo falta. Não dá para abrir, editar nem cancelar. A liberação é decidida
+  pelo relógio do servidor do Supabase (mudar a hora do celular não adianta) e as regras do banco bloqueiam a leitura até lá.
+- Depois da data o botão vira "Abrir"; o botão do cabeçalho ganha uma bolinha vermelha. Cápsulas abertas podem ser apagadas.
+- Rode de novo o supabase-setup.sql (parte "Cápsula do tempo": tabelas, função e bucket woke-capsules).
+- Limite honesto: quem tem acesso ao painel do seu projeto Supabase (você) enxerga as tabelas/arquivos; a trava vale para o app e para a API da conta.
+
+AVISO DE CÁPSULA PRONTA: quando a hora de uma cápsula chega com o WOKE aberto (ou ao abrir o WOKE depois da data),
+aparece uma janela "Sua cápsula do tempo chegou" perguntando se quer abrir agora. "Depois" não insiste de novo
+naquele aparelho; o botão "Cápsula do tempo" continua com a bolinha vermelha. Com o app fechado não há notificação
+(isso exigiria notificações push, que ficaram para uma etapa futura).
