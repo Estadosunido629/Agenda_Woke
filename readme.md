@@ -30,7 +30,9 @@ O sistema de anotações presentes é inspirado na matriz de eisenhower, só que
 Mesmo ainda não ter tido a matéria de Back end, terei no  1° semestre de 2027, fiz questão de implementar um sistema de sincronização nesse update recente, também vibe codado. A sincronização é feita por meio do supabase, ou seja é um back end também pré pronto, e não feito inteiramente por mim. A ideia é não precisar toda hora usando o .json (sem duval) e transferir o arquivo pra outro lugar.
 
 ## Quem lacra, lucra mais!
-Quem relembrar tempos antigos onde supostamente eram mais simples, ou ate mesmo deixar o recado pra você do futuro sobre o WOKE ou a sua vida? Introduzindo a capsula do tempo, você bota suas notas, suas imagem ou se preferir uma anotação em pdf e faça uma lacração nela. Quem sabe você possa vender depois suas anotações do passado, afinal lacrados valem mais!
+Quem relembrar tempos antigos onde supostamente eram mais simples, ou ate mesmo deixar o recado pra você do futuro sobre o WOKE ou a sua vida? Introduzindo a capsula do tempo, você bota suas notas, suas imagem ou se preferir uma anotação em pdf, e faça uma lacração nela para você abrir apenas na hora certa! 
+
+Alias quem sabe você possa vender depois suas anotações do passado, afinal lacrados valem mais!
 
 Funciona: assim você anota a capsula e lacra ela ate determinada data. Com isso exibira um temporizador para abrir, e você só pode abrir após o cronometro chegar a zero
 
