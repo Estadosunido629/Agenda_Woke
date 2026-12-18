@@ -34,11 +34,11 @@ Quem relembrar tempos antigos onde supostamente eram mais simples, ou ate mesmo 
 
 Alias quem sabe você possa vender depois suas anotações do passado, afinal lacrados valem mais!
 
-Funciona assim: você anota a capsula e lacra ela ate determinada data. Com isso exibira um temporizador para abrir, e você só pode abrir após o temporizador zerar
+Funciona assim: você anota ou insere arquivos na capsula e lacra ela ate determinada data. Com isso exibira um temporizador para abrir, e você só pode abrir após o temporizador zerar
 
 ![](<prints/print3.png>)
 
-Agora se você esquecer da sua capsula quando a hora chegar, não se preocupe, terá um pop up te lembrando que você tem uma capsula do tempo que pode ser aberta e se você quer abrir agora:
+Agora se você esquecer da sua capsula quando a hora chegar, não se preocupe, terá um pop up te lembrando que você tem uma capsula do tempo que pode ser aberta e pergunta se você quer abrir agora:
 
 ![](<prints/print4.png>)
 
