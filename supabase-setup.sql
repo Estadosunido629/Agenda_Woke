@@ -124,3 +124,35 @@ create policy "woke_caps_insert" on storage.objects for insert to authenticated
 create policy "woke_caps_delete" on storage.objects for delete to authenticated
   using (bucket_id = 'woke-capsules' and (storage.foldername(name))[1] = auth.uid()::text
     and not exists (select 1 from public.woke_capsules c where c.id::text = (storage.foldername(name))[2] and c.open_at > now()));
+
+-- ===== Rascunhos da cápsula do tempo =====
+-- Rascunho não é lacrado: dá para ler, editar e apagar à vontade (só você, na sua conta).
+create table if not exists public.woke_capsule_drafts (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  title      text not null default '' check (char_length(title) <= 80),
+  open_at    timestamptz,
+  body       text not null default '' check (char_length(body) <= 20000),
+  files      jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.woke_capsule_drafts enable row level security;
+drop policy if exists "capd_select" on public.woke_capsule_drafts;
+drop policy if exists "capd_insert" on public.woke_capsule_drafts;
+drop policy if exists "capd_update" on public.woke_capsule_drafts;
+drop policy if exists "capd_delete" on public.woke_capsule_drafts;
+create policy "capd_select" on public.woke_capsule_drafts for select to authenticated using (user_id = auth.uid());
+create policy "capd_insert" on public.woke_capsule_drafts for insert to authenticated with check (user_id = auth.uid());
+create policy "capd_update" on public.woke_capsule_drafts for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "capd_delete" on public.woke_capsule_drafts for delete to authenticated using (user_id = auth.uid());
+grant select, insert, update, delete on public.woke_capsule_drafts to authenticated;
+
+create or replace function public.woke_draft_touch() returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end $$;
+drop trigger if exists woke_draft_touch on public.woke_capsule_drafts;
+create trigger woke_draft_touch before update on public.woke_capsule_drafts for each row execute function public.woke_draft_touch();
+
+-- arquivos de rascunho ficam em woke-capsules/<usuário>/d-<id do rascunho>/ e podem ser lidos a qualquer hora
+drop policy if exists "woke_caps_select_draft" on storage.objects;
+create policy "woke_caps_select_draft" on storage.objects for select to authenticated
+  using (bucket_id = 'woke-capsules' and (storage.foldername(name))[1] = auth.uid()::text and (storage.foldername(name))[2] like 'd-%');

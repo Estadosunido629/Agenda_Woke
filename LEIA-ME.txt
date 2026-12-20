@@ -99,3 +99,17 @@ AVISO DE CÁPSULA PRONTA: quando a hora de uma cápsula chega com o WOKE aberto 
 aparece uma janela "Sua cápsula do tempo chegou" perguntando se quer abrir agora. "Depois" não insiste de novo
 naquele aparelho; o botão "Cápsula do tempo" continua com a bolinha vermelha. Com o app fechado não há notificação
 (isso exigiria notificações push, que ficaram para uma etapa futura).
+
+RASCUNHOS DA CAPSULA DO TEMPO
+- Na tela de Nova capsula, "Salvar rascunho" guarda titulo, data, texto e arquivos na sua conta (nuvem), sem lacrar.
+- Rascunhos aparecem no topo da lista, em todos os aparelhos, e podem ser editados ou apagados quando quiser.
+- Limite: 10 rascunhos, 5 arquivos por capsula, 10 MB por arquivo.
+- Ao lacrar um rascunho, os arquivos sao copiados para a capsula e o rascunho some.
+- Precisa rodar de novo o supabase-setup.sql (secao "Rascunhos da capsula do tempo").
+
+FORMULARIO DA CAPSULA EM MODAL PROPRIO
+- "Cápsula do tempo" abre a lista (cápsulas e rascunhos) com o botão "Nova cápsula".
+- Se ainda não existe cápsula nem rascunho, abre direto o modal do formulário.
+- "Continuar" num rascunho e "Nova cápsula" abrem o formulário em modal; ao salvar rascunho ou lacrar, volta para a lista.
+- Com texto não salvo, Esc/clique fora não fecham o formulário (use Salvar rascunho ou Voltar).
+- Não precisa rodar o SQL de novo (nada mudou no Supabase).
