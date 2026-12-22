@@ -113,3 +113,8 @@ FORMULARIO DA CAPSULA EM MODAL PROPRIO
 - "Continuar" num rascunho e "Nova cápsula" abrem o formulário em modal; ao salvar rascunho ou lacrar, volta para a lista.
 - Com texto não salvo, Esc/clique fora não fecham o formulário (use Salvar rascunho ou Voltar).
 - Não precisa rodar o SQL de novo (nada mudou no Supabase).
+
+DECORACAO DAS ESTACOES
+- No dia em que a estacao comeca, o cartao ganha decoracao leve ao fundo e um icone no selo da estacao:
+  Inverno = flocos de neve, Primavera = flores, Verao = sol, Outono = folhas.
+- Funciona nos temas claro e escuro. Nao precisa mexer no Supabase.

@@ -325,6 +325,14 @@ button { cursor: pointer; }
 .ev { display: block; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; cursor: pointer; }
 .ev-hol { background: var(--feriado); color: var(--feriado-ink); }
 .hol.m, .ev-mun { background: var(--holiday-bg); color: var(--holiday); }
+.day.has-sea { position: relative; overflow: hidden; }
+.day.has-sea > *:not(.sea-deco) { position: relative; z-index: 1; }
+.sea-deco { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; border-radius: inherit; }
+.sea-deco svg { position: absolute; display: block; opacity: .42; }
+.sea-win { --sea: #5b9bd5; } .sea-spr { --sea: #e0649a; } .sea-sum { --sea: #f0a50c; } .sea-aut { --sea: #c8661e; }
+.sea-deco svg, .ev-sea .sea-ico { color: var(--sea); }
+.ev-sea .sea-ico { width: 14px; height: 14px; vertical-align: -3px; margin-right: 5px; }
+@media (prefers-color-scheme: dark) { .sea-deco svg { opacity: .5; } }
 .ev-sea { background: transparent; color: var(--ink); border: 1px dashed var(--muted); padding: 4px 7px; font-weight: 600; cursor: pointer; }
 button.hol { display: block; width: 100%; text-align: left; border: 0; font-family: inherit; cursor: pointer; }
 button.hol:hover, .ev-sea:hover { filter: brightness(1.12); }
@@ -1641,6 +1649,47 @@ body.modal-open { overflow: hidden; }
     countEl.hidden = !list.length;
   }
 
+  /* ---------- decoração das estações ---------- */
+  var SEA_KIND = { 'Início do Outono': 'aut', 'Início do Inverno': 'win', 'Início da Primavera': 'spr', 'Início do Verão': 'sum' };
+  var SEA_LAY = {
+    win: [[8,6,22,0],[70,4,16,20],[40,14,12,0],[86,22,24,10],[18,34,14,30],[58,40,20,0],[90,52,13,15],[6,58,24,5],[38,66,15,25],[74,72,22,0],[22,86,18,10],[54,90,13,0],[92,88,16,20]],
+    spr: [[6,5,22,0],[34,3,16,20],[64,6,24,0],[88,9,17,30],[18,24,15,10],[48,28,20,0],[80,36,14,25],[8,46,24,0],[36,52,14,15],[66,58,22,0],[90,66,16,10],[16,72,20,20],[46,80,16,0],[74,86,24,15],[4,90,14,0]],
+    sum: [[70,-8,78,0],[6,64,20,0],[34,82,14,0],[84,70,16,0],[58,90,12,0]],
+    aut: [[8,5,22,-30],[44,4,16,40],[78,8,24,-10],[22,26,16,70],[62,32,22,-50],[90,44,15,20],[6,50,24,-80],[40,58,16,30],[74,66,22,-20],[20,80,20,60],[56,86,16,-40],[88,88,18,15]]
+  };
+  function seaSvg(kind, size) {
+    var ns = 'http://www.w3.org/2000/svg', v = document.createElementNS(ns, 'svg');
+    v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('width', size); v.setAttribute('height', size); v.setAttribute('aria-hidden', 'true');
+    var h = '';
+    if (kind === 'win') {
+      h = '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
+      for (var a = 0; a < 360; a += 60) h += '<path transform="rotate(' + a + ' 12 12)" d="M12 12V2.5M9.4 5.2L12 7.8l2.6-2.6"/>';
+      h += '</g>';
+    } else if (kind === 'spr') {
+      h = '<g fill="currentColor">';
+      for (var b = 0; b < 360; b += 72) h += '<circle transform="rotate(' + b + ' 12 12)" cx="12" cy="6.3" r="4.1"/>';
+      h += '<circle cx="12" cy="12" r="2.6" fill="#fff" fill-opacity=".85"/></g>';
+    } else if (kind === 'sum') {
+      h = '<g fill="currentColor" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="4.6" stroke="none"/><g stroke-width="1.8">';
+      for (var c = 0; c < 360; c += 45) h += '<path transform="rotate(' + c + ' 12 12)" d="M12 2.2v3.2"/>';
+      h += '</g></g>';
+    } else {
+      h = '<path fill="currentColor" d="M4.5 20C4 10.5 9.5 4 20.5 3.5c.5 10.5-5.5 16.5-16 16.5z"/><path fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.3" stroke-linecap="round" d="M4.5 20L15 9.5"/>';
+    }
+    v.innerHTML = h; return v;
+  }
+  function seaDecor(card, name) {
+    var kind = SEA_KIND[name]; if (!kind) return;
+    card.classList.add('has-sea', 'sea-' + kind);
+    var box = document.createElement('div'); box.className = 'sea-deco'; box.setAttribute('aria-hidden', 'true');
+    SEA_LAY[kind].forEach(function (p) {
+      var v = seaSvg(kind, p[2]); v.style.left = p[0] + '%'; v.style.top = p[1] + '%';
+      if (p[3]) v.style.transform = 'rotate(' + p[3] + 'deg)';
+      box.appendChild(v);
+    });
+    card.insertBefore(box, card.firstChild);
+  }
+
   function buildDay(d) {
     var key = ymd(d), hol = holidays(d.getFullYear())[key], evs = eventsOn(key), sea = seasons(d.getFullYear())[key];
     if (hol && getHid()['h|' + key]) hol = null;
@@ -1665,7 +1714,7 @@ body.modal-open { overflow: hidden; }
     head.appendChild(left); head.appendChild(tags); el.appendChild(head);
 
     if (hol) { var h = document.createElement('button'); h.type = 'button'; h.className = 'hol' + (muni ? ' m' : ''); h.textContent = hol; h.title = 'Feriado · clique para editar'; h.addEventListener('click', function () { openGhost('h', key, hol, muni ? 'mun' : 'hol'); }); el.appendChild(h); }
-    if (sea) { var se = document.createElement('button'); se.type = 'button'; se.className = 'ev ev-sea'; se.textContent = sea.n + ' · ' + sea.t; se.title = 'Horário de Brasília · clique para editar'; se.addEventListener('click', function () { openGhost('s', key, sea.n, 'evt'); }); el.appendChild(se); }
+    if (sea) { var se = document.createElement('button'); se.type = 'button'; se.className = 'ev ev-sea'; se.textContent = sea.n + ' · ' + sea.t; se.title = 'Horário de Brasília · clique para editar'; se.addEventListener('click', function () { openGhost('s', key, sea.n, 'evt'); }); var ic = seaSvg(SEA_KIND[sea.n] || 'sum', 14); ic.setAttribute('class', 'sea-ico'); se.insertBefore(ic, se.firstChild); el.appendChild(se); seaDecor(el, sea.n); }
     if (evs.length) {
       var box = document.createElement('div'); box.className = 'evs';
       evs.forEach(function (x) {
