@@ -102,6 +102,7 @@ button { cursor: pointer; }
 .btn.cap-ready { position: relative; }
 .btn.cap-ready::after { content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--feriado); border: 2px solid var(--bg); }
 #capModal h4.caph { margin: 6px 0 0; font-size: 14px; }
+#capModal a.capdl { display: inline-block; margin: 4px 0 10px; font-size: 13px; color: var(--ink); }
 #capModal p { margin: 0; line-height: 1.45; }
 .capnext { border: 1px solid var(--ink); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .captimer { font-family: var(--font-mono); font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
@@ -603,7 +604,7 @@ body.modal-open { overflow: hidden; }
             <ul class="evlist caplist" id="capDraftList" hidden></ul>
           </div>
           <div id="capDetail" hidden>
-            <div class="actions"><button class="btn" id="capBack" type="button">← Voltar</button></div>
+            <div class="actions"><button class="btn" id="capBack" type="button">← Voltar</button><button class="btn primary" id="capDlAll" type="button">Baixar tudo</button></div>
             <h4 class="caph" id="capDTitle"></h4>
             <small id="capDMeta"></small>
             <div class="capbody" id="capDText"></div>
@@ -2767,6 +2768,42 @@ body.modal-open { overflow: hidden; }
     if (!auth) return { txt: 'A cápsula do tempo só funciona com login, porque os dados ficam no Supabase. Entre na sua conta para criar e abrir cápsulas.', login: true };
     return null;
   }
+  var capDl = { title: '', text: '', files: [] };
+  function capSafeName(n) { return String(n || 'capsula').replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'capsula'; }
+  function capSave(blob, name) {
+    var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 4000);
+  }
+  var capCrcT = null;
+  function capCrc(u8) {
+    if (!capCrcT) { capCrcT = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; capCrcT[n] = c >>> 0; } }
+    var crc = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) crc = capCrcT[(crc ^ u8[i]) & 255] ^ (crc >>> 8); return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function capZip(entries) {
+    var enc = new TextEncoder(), parts = [], central = [], off = 0, d = new Date();
+    var dt = ((d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate()) & 0xFFFF, tm = (d.getHours() << 11 | d.getMinutes() << 5 | (d.getSeconds() >> 1)) & 0xFFFF;
+    entries.forEach(function (e) {
+      var nm = enc.encode(e.name), crc = capCrc(e.data), sz = e.data.length;
+      var lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true); lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+      parts.push(lh.buffer, nm, e.data);
+      var ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+      central.push(ch.buffer, nm); off += 30 + nm.length + sz;
+    });
+    var csz = central.reduce(function (a, b) { return a + (b.byteLength || b.length); }, 0);
+    var eo = new DataView(new ArrayBuffer(22)); eo.setUint32(0, 0x06054b50, true); eo.setUint16(8, entries.length, true); eo.setUint16(10, entries.length, true); eo.setUint32(12, csz, true); eo.setUint32(16, off, true);
+    return new Blob(parts.concat(central, [eo.buffer]), { type: 'application/zip' });
+  }
+  async function capDownloadAll() {
+    var base = capSafeName(capDl.title), txt = capDl.text;
+    if (!capDl.files.length) { capSave(new Blob([txt], { type: 'text/plain;charset=utf-8' }), base + '.txt'); return; }
+    var entries = [], used = {}, enc = new TextEncoder();
+    function uniq(n) { var k = n, i = 1; while (used[k.toLowerCase()]) { var dot = n.lastIndexOf('.'); k = dot > 0 ? n.slice(0, dot) + ' (' + (++i) + ')' + n.slice(dot) : n + ' (' + (++i) + ')'; } used[k.toLowerCase()] = 1; return k; }
+    if (txt) entries.push({ name: uniq('texto.txt'), data: enc.encode(txt) });
+    for (var i = 0; i < capDl.files.length; i++) entries.push({ name: uniq(capSafeName(capDl.files[i].name)), data: new Uint8Array(await capDl.files[i].blob.arrayBuffer()) });
+    capSave(capZip(entries), base + '.zip');
+  }
   function capRevoke() { capUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); capUrls = []; }
   async function capSyncTime() {
     try { var t = await capRest('POST', '/rpc/woke_now', { body: {} }); var ms = Date.parse(t); if (!isNaN(ms)) capSrvOff = ms - Date.now(); } catch (e) {}
@@ -3042,6 +3079,8 @@ body.modal-open { overflow: hidden; }
       $('capDTitle').textContent = c.title;
       $('capDMeta').textContent = 'Lacrada em ' + capFmtDT(Date.parse(c.created_at)) + ' · aberta a partir de ' + capFmtDT(Date.parse(c.open_at));
       $('capDText').textContent = d.body || ''; $('capDText').hidden = !d.body;
+      capDl = { title: c.title, files: [], text: (c.title + '\nLacrada em ' + capFmtDT(Date.parse(c.created_at)) + ' · aberta a partir de ' + capFmtDT(Date.parse(c.open_at)) + (d.body ? '\n\n' + d.body : '') + '\n') };
+      $('capDlAll').disabled = true;
       var box = $('capDFiles'); box.innerHTML = '';
       var files = Array.isArray(d.files) ? d.files : [];
       for (var i = 0; i < files.length; i++) {
@@ -3049,17 +3088,21 @@ body.modal-open { overflow: hidden; }
         var r = await stReq('GET', 'object/authenticated/woke-capsules/' + fl.path);
         if (!r.ok) { wrap.className = 'capfile'; wrap.textContent = fl.name + ': não consegui baixar (' + r.status + ').'; box.appendChild(wrap); continue; }
         var blob = new Blob([await r.arrayBuffer()], { type: fl.type || 'application/octet-stream' }), url = URL.createObjectURL(blob); capUrls.push(url);
+        capDl.files.push({ name: fl.name, blob: blob });
         if (/^image\//.test(fl.type)) {
           var im = document.createElement('img'); im.src = url; im.alt = fl.name; box.appendChild(im);
+          var idl = document.createElement('a'); idl.href = url; idl.download = fl.name; idl.className = 'capdl'; idl.textContent = 'Baixar ' + fl.name; box.appendChild(idl);
         } else {
           wrap.className = 'capfile';
           var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF: ' + fl.name;
-          var dl = document.createElement('a'); dl.href = url; dl.download = fl.name; dl.textContent = '(baixar)';
+          var dl = document.createElement('a'); dl.href = url; dl.download = fl.name; dl.textContent = 'Baixar';
           wrap.appendChild(a); wrap.appendChild(dl); box.appendChild(wrap);
         }
       }
     } catch (e) { capMsg(e.net ? 'Sem conexão.' : (e.message || 'Falha ao abrir.')); }
+    $('capDlAll').disabled = false;
   }
+  $('capDlAll').addEventListener('click', function () { capDownloadAll().catch(function () { toast('Não consegui gerar o download.'); }); });
   $('capBack').addEventListener('click', function () { capRevoke(); capCur = null; $('capDetail').hidden = true; $('capListView').hidden = false; capMsg(''); capRender(); });
   $('capDel').addEventListener('click', function () {
     var btn = this;

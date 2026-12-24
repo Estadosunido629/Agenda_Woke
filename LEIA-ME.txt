@@ -128,3 +128,8 @@ CONTORNO DO DIA DE HOJE POR CATEGORIA
 - O selo "Hoje" acompanha a mesma cor do contorno.
 
 - Em dias que NAO sao hoje, feriado e feriado local mantem contorno fino em tom mais escuro (vinho / marrom-laranja), para nao confundir com o dia atual (contorno grosso e vivo).
+
+BAIXAR O CONTEUDO DA CAPSULA
+- Depois de aberta, a capsula tem o botao "Baixar tudo": gera um .zip com o texto (texto.txt) e todos os arquivos (PDF e imagens). Se a capsula so tem texto, baixa um .txt.
+- Cada imagem e cada PDF tambem tem seu proprio botao "Baixar".
+- Nao precisa mexer no Supabase.
