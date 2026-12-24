@@ -118,3 +118,13 @@ DECORACAO DAS ESTACOES
 - No dia em que a estacao comeca, o cartao ganha decoracao leve ao fundo e um icone no selo da estacao:
   Inverno = flocos de neve, Primavera = flores, Verao = sol, Outono = folhas.
 - Funciona nos temas claro e escuro. Nao precisa mexer no Supabase.
+
+RENOMEADO: "Feriado municipal" agora e "Feriado local/Ponto facultativo" (formulario de evento, legenda e tabela do mes). Nada muda nos dados salvos.
+
+CONTORNO DO DIA DE HOJE POR CATEGORIA
+- O contorno do dia atual muda de cor conforme o que cai no dia, na ordem de prioridade:
+  Feriado (vermelho) > Feriado local/Ponto facultativo (laranja) > Academico (cinza) > Aniversariante (amarelo).
+- Dia atual sem nada marcado continua com o contorno padrao (preto no claro, branco no escuro).
+- O selo "Hoje" acompanha a mesma cor do contorno.
+
+- Em dias que NAO sao hoje, feriado e feriado local mantem contorno fino em tom mais escuro (vinho / marrom-laranja), para nao confundir com o dia atual (contorno grosso e vivo).
