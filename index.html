@@ -117,6 +117,7 @@ button { cursor: pointer; }
 .capwarn { font-size: 13px; color: var(--muted); }
 .capbody { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 15px; line-height: 1.5; }
 .capmedia { display: flex; flex-direction: column; gap: 12px; }
+.capmedia .capimg { display: flex; flex-direction: column; align-items: flex-start; }
 .capmedia img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); }
 .capmedia .capfile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 14px; overflow-wrap: anywhere; }
 .capmedia a { color: var(--ink); }
@@ -274,6 +275,34 @@ button { cursor: pointer; }
 .mt-day:hover { text-decoration-color: var(--ink); }
 .mt-wrap tr.past td { color: var(--muted); }
 .mt-wrap tr.now td { font-weight: 700; }
+.mt-view { display: inline-flex; margin: 0 14px 10px; border: 1px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.mt-view button { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12px; padding: 5px 14px; cursor: pointer; }
+.mt-view button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.mt-cal { padding: 0 14px 12px; }
+.mt-note { margin: 0 14px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; min-height: 40px; }
+.mt-note .hint { color: var(--muted); }
+.mt-note h5 { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.mt-note .row { display: flex; gap: 8px; align-items: baseline; margin: 3px 0; }
+.mt-note .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.mt-note .dot.d-hol { background: var(--feriado); } .mt-note .dot.d-mun { background: var(--holiday); } .mt-note .dot.d-acad { background: #8C8C8C; }
+.mt-note .k { color: var(--muted); font-size: 12px; }
+.mt-note .go { margin-top: 6px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; padding: 0; cursor: pointer; }
+.mc-cell.has { cursor: pointer; }
+.mc-cell.has:hover, .mc-cell.sel { background: color-mix(in srgb, var(--line) 35%, transparent); border-radius: 6px; }
+.mc-cell.sel { outline: 1.5px solid var(--ink); outline-offset: -1px; }
+.mc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+.mc-h { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center; padding-bottom: 2px; }
+.mc-cell { min-height: 46px; border-top: 1px solid var(--line); padding: 5px 3px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mc-cell.blank { border-top-color: transparent; }
+.mc-n { font-size: 12px; font-weight: 500; line-height: 18px; color: var(--muted); align-self: flex-start; min-width: 18px; text-align: center; border-radius: 9px; padding: 0 3px; }
+.mc-cell.td .mc-n { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+span.mc-mark { display: block; width: 100%; height: 8px; border: 0; padding: 0; border-radius: 4px; font-size: 0; cursor: pointer; }
+.mc-cell.td { }
+@media (max-width: 600px) { .mc-cell { min-height: 40px; padding: 4px 2px; } }
+span.mc-mark.ev-mun { background: var(--holiday); }
+}
+.wtip { position: fixed; z-index: 200; max-width: min(280px, 86vw); background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.35; padding: 6px 9px; border-radius: 8px; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.28); }
+.wtip b { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; opacity: .75; margin-bottom: 2px; font-weight: 600; }
 .mt-wrap tr.now .mt-day::after { content: " · hoje"; font-weight: 400; color: var(--muted); }
 .mt-empty { margin: 0; padding: 0 14px 14px; font-size: 13px; color: var(--muted); }
 
@@ -813,7 +842,10 @@ body.modal-open { overflow: hidden; }
       <span class="mt-month" id="mtTitle"></span>
       <span class="pill count" id="mtCount" hidden></span>
     </summary>
+    <div class="mt-view" role="group" aria-label="Modo de exibição"><button type="button" id="mtVTab" aria-pressed="true">Tabela</button><button type="button" id="mtVCal" aria-pressed="false">Calendário</button></div>
     <p class="mt-empty" id="mtEmpty" hidden></p>
+    <div class="mt-cal" id="mtCal" hidden></div>
+    <div class="mt-note" id="mtNote" hidden aria-live="polite"></div>
     <div class="mt-wrap" id="mtWrap">
       <table id="mtTable">
         <thead><tr><th scope="col">Dia</th><th scope="col">Tipo</th><th scope="col">Descrição</th></tr></thead>
@@ -1728,13 +1760,14 @@ body.modal-open { overflow: hidden; }
     tags.appendChild(cnt);
     head.appendChild(left); head.appendChild(tags); el.appendChild(head);
 
-    if (hol) { var h = document.createElement('button'); h.type = 'button'; h.className = 'hol' + (muni ? ' m' : ''); h.textContent = hol; h.title = 'Feriado · clique para editar'; h.addEventListener('click', function () { openGhost('h', key, hol, muni ? 'mun' : 'hol'); }); el.appendChild(h); }
+    if (hol) { var h = document.createElement('button'); h.type = 'button'; h.className = 'hol' + (muni ? ' m' : ''); h.textContent = hol; h.setAttribute('data-tip', (muni ? CATS.mun : CATS.hol) + '\u0001' + hol + ' · clique para editar'); h.addEventListener('click', function () { openGhost('h', key, hol, muni ? 'mun' : 'hol'); }); el.appendChild(h); }
     if (sea) { var se = document.createElement('button'); se.type = 'button'; se.className = 'ev ev-sea'; se.textContent = sea.n + ' · ' + sea.t; se.title = 'Horário de Brasília · clique para editar'; se.addEventListener('click', function () { openGhost('s', key, sea.n, 'evt'); }); var ic = seaSvg(SEA_KIND[sea.n] || 'sum', 14); ic.setAttribute('class', 'sea-ico'); se.insertBefore(ic, se.firstChild); el.appendChild(se); seaDecor(el, sea.n); }
     if (evs.length) {
       var box = document.createElement('div'); box.className = 'evs';
       evs.forEach(function (x) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'ev ev-' + x.c;
-        b.textContent = evLabel(x, d.getFullYear()); b.title = CATS[x.c] + ' · clique para editar';
+        b.textContent = evLabel(x, d.getFullYear());
+        if (x.c === 'hol' || x.c === 'mun' || x.c === 'acad') b.setAttribute('data-tip', CATS[x.c] + '\u0001' + x.t + ' · clique para editar'); else b.title = CATS[x.c] + ' · clique para editar';
         b.addEventListener('click', function () { openForm(x); });
         box.appendChild(b);
       });
@@ -1798,12 +1831,95 @@ body.modal-open { overflow: hidden; }
     list.sort(function (a, b) { return (a.s - b.s) || (CAT_ORDER[a.c] - CAT_ORDER[b.c]) || a.t.localeCompare(b.t, 'pt-BR'); });
     return list;
   }
+  var mtView = 'tab';
+  try { if (localStorage.getItem('woke:ui:mtview') === 'cal') mtView = 'cal'; } catch (e) {}
+  function mtTip(it, y, m) {
+    var when = it.s === it.e ? it.s + ' de ' + MONTHS[m].toLowerCase() : it.s + ' a ' + it.e + ' de ' + MONTHS[m].toLowerCase();
+    return { k: CATS[it.c], t: it.t + ' · ' + when };
+  }
+  var mcPin = null, mcPinItems = [];
+  var mcKey = '';
+  function mcShow(y, m, d, hs) {
+    var key = (d && hs.length) ? y + '-' + m + '-' + d : '';
+    if (key === mcKey && $('mtNote').firstChild) return;
+    mcKey = key;
+    var box = $('mtNote'); box.innerHTML = '';
+    if (!d || !hs.length) { var h = document.createElement('span'); h.className = 'hint'; h.textContent = 'Passe o mouse ou toque num dia marcado para ver a nota.'; box.appendChild(h); return; }
+    var t = document.createElement('h5'); t.textContent = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][new Date(y, m, d).getDay()] + ', ' + d + ' de ' + MONTHS[m].toLowerCase(); box.appendChild(t);
+    hs.forEach(function (it) {
+      var r = document.createElement('div'); r.className = 'row';
+      var dt = document.createElement('span'); dt.className = 'dot d-' + it.c;
+      var tx = document.createElement('span'); tx.appendChild(document.createTextNode(it.t));
+      var k = document.createElement('span'); k.className = 'k'; k.textContent = ' · ' + CATS[it.c] + (it.s !== it.e ? ' · dias ' + it.s + ' a ' + it.e : ''); tx.appendChild(k);
+      r.appendChild(dt); r.appendChild(tx); box.appendChild(r);
+    });
+    var g = document.createElement('button'); g.type = 'button'; g.className = 'go'; g.textContent = 'Ver a semana deste dia';
+    g.addEventListener('click', function () { current = weekStartOf(new Date(y, m, d)); render(); $('week').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    box.appendChild(g);
+  }
+  function renderMonthCal(m, y, items) {
+    var box = $('mtCal'); box.innerHTML = '';
+    var grid = document.createElement('div'); grid.className = 'mc-grid';
+    WDM.forEach(function (w) { var h = document.createElement('div'); h.className = 'mc-h'; h.textContent = w; grid.appendChild(h); });
+    var first = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate();
+    for (var i = 0; i < first; i++) { var bl = document.createElement('div'); bl.className = 'mc-cell blank'; grid.appendChild(bl); }
+    for (var d = 1; d <= n; d++) {
+      var wd = new Date(y, m, d).getDay(), cell = document.createElement('div');
+      cell.className = 'mc-cell' + (wd === 0 || wd === 6 ? ' wk' : '') + (today.getFullYear() === y && today.getMonth() === m && today.getDate() === d ? ' td' : '');
+      var num = document.createElement('span'); num.className = 'mc-n'; num.textContent = d; cell.appendChild(num);
+      var here = items.filter(function (it) { return d >= it.s && d <= it.e; });
+      here.forEach(function (it) {
+        var b = document.createElement('span'); b.className = 'mc-mark ev-' + it.c; cell.appendChild(b);
+      });
+      if (here.length) {
+        cell.classList.add('has'); cell.tabIndex = 0; cell.setAttribute('role', 'button');
+        cell.setAttribute('aria-label', d + ' de ' + MONTHS[m] + ': ' + here.map(function (it) { return CATS[it.c] + ', ' + it.t; }).join('; '));
+        cell.dataset.d = d;
+        (function (dd, hs, cell) {
+          cell.addEventListener('mouseenter', function () { mcShow(y, m, dd, hs); });
+          cell.addEventListener('mouseleave', function () { mcShow(y, m, mcPin, mcPinItems); });
+          cell.addEventListener('focus', function () { mcShow(y, m, dd, hs); });
+          cell.addEventListener('blur', function () { mcShow(y, m, mcPin, mcPinItems); });
+          cell.addEventListener('click', function () {
+            if (mcPin === dd) { mcPin = null; mcPinItems = []; cell.classList.remove('sel'); }
+            else { var old = grid.querySelector('.mc-cell.sel'); if (old) old.classList.remove('sel'); mcPin = dd; mcPinItems = hs; cell.classList.add('sel'); }
+            mcShow(y, m, mcPin, mcPinItems);
+          });
+        })(d, here, cell);
+      }
+      grid.appendChild(cell);
+    }
+    box.appendChild(grid);
+    mcPin = null; mcPinItems = []; mcKey = '#'; mcShow(y, m, null, []);
+  }
+  function applyMtView(hasItems) {
+    var cal = mtView === 'cal';
+    $('mtVTab').setAttribute('aria-pressed', String(!cal)); $('mtVCal').setAttribute('aria-pressed', String(cal));
+    $('mtCal').hidden = !cal; $('mtNote').hidden = !cal || !hasItems; $('mtWrap').hidden = cal || !hasItems; $('mtEmpty').hidden = cal || hasItems;
+  }
+  function setMtView(v) { mtView = v; try { localStorage.setItem('woke:ui:mtview', v); } catch (e) {} render(); }
+  /* texto ao passar o mouse (ou focar/tocar) nas marcações */
+  var wtip = null;
+  function tipShow(el) {
+    var raw = el.getAttribute('data-tip'); if (!raw) return; var parts = raw.split('\u0001');
+    if (!wtip) { wtip = document.createElement('div'); wtip.className = 'wtip'; wtip.setAttribute('role', 'tooltip'); document.body.appendChild(wtip); }
+    wtip.innerHTML = ''; if (parts.length > 1) { var k = document.createElement('b'); k.textContent = parts[0]; wtip.appendChild(k); }
+    wtip.appendChild(document.createTextNode(parts[parts.length - 1])); wtip.hidden = false; wtip.style.left = '0px'; wtip.style.top = '0px';
+    var r = el.getBoundingClientRect(), w = wtip.offsetWidth, h = wtip.offsetHeight;
+    var x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)), y = r.top - h - 8; if (y < 8) y = r.bottom + 8;
+    wtip.style.left = x + 'px'; wtip.style.top = y + 'px';
+  }
+  function tipHide() { if (wtip) wtip.hidden = true; }
+  document.addEventListener('mouseover', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) tipShow(t); });
+  document.addEventListener('mouseout', function (e) { if (e.target.closest && e.target.closest('[data-tip]')) tipHide(); });
+  document.addEventListener('focusin', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) tipShow(t); });
+  document.addEventListener('focusout', tipHide);
+  window.addEventListener('scroll', tipHide, true);
   function renderMonthTable(m, y) {
     var items = monthItems(y, m), tb = $('mtBody'); tb.innerHTML = '';
     $('mtTitle').textContent = MONTHS[m] + ' de ' + y;
     $('mtCount').textContent = String(items.length); $('mtCount').hidden = !items.length;
-    $('mtWrap').hidden = !items.length;
-    $('mtEmpty').hidden = !!items.length;
+    renderMonthCal(m, y, items); applyMtView(!!items.length);
     $('mtEmpty').textContent = 'Nenhum feriado ou atividade acadêmica em ' + MONTHS[m].toLowerCase() + '.';
     var td0 = today.getFullYear() === y && today.getMonth() === m ? today.getDate() : (new Date(y, m, 1) < today ? 99 : 0);
     items.forEach(function (it) {
@@ -1815,7 +1931,7 @@ body.modal-open { overflow: hidden; }
       b.title = 'Ir para a semana deste dia';
       b.addEventListener('click', function () { current = weekStartOf(new Date(y, m, it.s)); render(); $('week').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
       c1.appendChild(b);
-      var c2 = document.createElement('td'), ch = document.createElement('span'); ch.className = 'ev ev-' + it.c + ' lg'; ch.textContent = CATS[it.c]; c2.appendChild(ch);
+      var c2 = document.createElement('td'), ch = document.createElement('span'); ch.className = 'ev ev-' + it.c + ' lg'; ch.textContent = CATS[it.c]; var tpp = mtTip(it, y, m); ch.setAttribute('data-tip', tpp.k + '\u0001' + tpp.t); c2.appendChild(ch);
       var c3 = document.createElement('td'); c3.textContent = it.t;
       tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tb.appendChild(tr);
     });
@@ -1915,6 +2031,8 @@ body.modal-open { overflow: hidden; }
     var el = document.querySelector('.day.today');
     if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
+  $('mtVTab').addEventListener('click', function () { setMtView('tab'); });
+  $('mtVCal').addEventListener('click', function () { setMtView('cal'); });
   $('today').addEventListener('click', goToday);
   $('todayLabel').addEventListener('click', goToday);
   $('todayLabel').style.cursor = 'pointer';
@@ -2917,7 +3035,7 @@ body.modal-open { overflow: hidden; }
     }, 1000);
   }
   async function capEnter() {
-    capMsg(''); capRevoke(); $('capDetail').hidden = true; $('capListView').hidden = false;
+    capMsg(''); capOpenSeq++; capRevoke(); $('capDetail').hidden = true; $('capListView').hidden = false;
     capRender();
     if (capGateState()) return;
     var m = new Date(Date.now() + 120000); m.setSeconds(0, 0);
@@ -3069,10 +3187,13 @@ body.modal-open { overflow: hidden; }
     if (capFormDirty()) twoStep(this, 'Sair sem salvar?', go); else go();
   });
   $('capForm').addEventListener('submit', function (e) { e.preventDefault(); if (capBusy || !capCheck()) return; twoStep($('capSeal'), 'Confirmar: lacrar mesmo?', capCreate); });
+  var capOpenSeq = 0;
   async function capOpenDetail(c) {
+    var seq = ++capOpenSeq, stale = function () { return seq !== capOpenSeq; };
     capMsg('Abrindo…'); capRevoke();
     try {
       var rows = await capRest('GET', '/woke_capsule_content?capsule_id=eq.' + encodeURIComponent(c.id) + '&select=body,files');
+      if (stale()) return;
       if (!rows || !rows.length) { capMsg('O servidor ainda não liberou esta cápsula. Tente de novo em instantes.'); await capSyncTime(); capRender(); return; }
       capCur = c; var d = rows[0];
       $('capListView').hidden = true; $('capDetail').hidden = false; capMsg('');
@@ -3083,27 +3204,39 @@ body.modal-open { overflow: hidden; }
       $('capDlAll').disabled = true;
       var box = $('capDFiles'); box.innerHTML = '';
       var files = Array.isArray(d.files) ? d.files : [];
-      for (var i = 0; i < files.length; i++) {
-        var fl = files[i], wrap = document.createElement('div');
-        var r = await stReq('GET', 'object/authenticated/woke-capsules/' + fl.path);
-        if (!r.ok) { wrap.className = 'capfile'; wrap.textContent = fl.name + ': não consegui baixar (' + r.status + ').'; box.appendChild(wrap); continue; }
-        var blob = new Blob([await r.arrayBuffer()], { type: fl.type || 'application/octet-stream' }), url = URL.createObjectURL(blob); capUrls.push(url);
-        capDl.files.push({ name: fl.name, blob: blob });
-        if (/^image\//.test(fl.type)) {
-          var im = document.createElement('img'); im.src = url; im.alt = fl.name; box.appendChild(im);
-          var idl = document.createElement('a'); idl.href = url; idl.download = fl.name; idl.className = 'capdl'; idl.textContent = 'Baixar ' + fl.name; box.appendChild(idl);
-        } else {
-          wrap.className = 'capfile';
-          var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF: ' + fl.name;
-          var dl = document.createElement('a'); dl.href = url; dl.download = fl.name; dl.textContent = 'Baixar';
-          wrap.appendChild(a); wrap.appendChild(dl); box.appendChild(wrap);
-        }
-      }
-    } catch (e) { capMsg(e.net ? 'Sem conexão.' : (e.message || 'Falha ao abrir.')); }
-    $('capDlAll').disabled = false;
+      /* um espaço reservado por arquivo, na ordem; os downloads rodam em paralelo e cada um aparece assim que chega */
+      var slots = files.map(function (fl) {
+        var w = document.createElement('div'); w.className = 'capfile'; w.textContent = 'Carregando ' + fl.name + '…'; box.appendChild(w); return w;
+      });
+      var got = new Array(files.length);
+      await Promise.all(files.map(async function (fl, i) {
+        var wrap = slots[i];
+        try {
+          var r = await stReq('GET', 'object/authenticated/woke-capsules/' + fl.path);
+          if (stale()) return;
+          if (!r.ok) { wrap.textContent = fl.name + ': não consegui baixar (' + r.status + ').'; return; }
+          var blob = new Blob([await r.arrayBuffer()], { type: fl.type || 'application/octet-stream' });
+          if (stale()) return;
+          var url = URL.createObjectURL(blob); capUrls.push(url); got[i] = { name: fl.name, blob: blob };
+          wrap.textContent = '';
+          if (/^image\//.test(fl.type)) {
+            wrap.className = 'capimg';
+            var im = document.createElement('img'); im.src = url; im.alt = fl.name; wrap.appendChild(im);
+            var idl = document.createElement('a'); idl.href = url; idl.download = fl.name; idl.className = 'capdl'; idl.textContent = 'Baixar ' + fl.name; wrap.appendChild(idl);
+          } else {
+            var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Abrir PDF: ' + fl.name;
+            var dl = document.createElement('a'); dl.href = url; dl.download = fl.name; dl.textContent = 'Baixar';
+            wrap.appendChild(a); wrap.appendChild(dl);
+          }
+        } catch (e) { if (!stale()) wrap.textContent = fl.name + ': falha ao baixar.'; }
+      }));
+      if (stale()) return;
+      capDl.files = got.filter(Boolean);
+    } catch (e) { if (!stale()) capMsg(e.net ? 'Sem conexão.' : (e.message || 'Falha ao abrir.')); }
+    if (!stale()) $('capDlAll').disabled = false;
   }
   $('capDlAll').addEventListener('click', function () { capDownloadAll().catch(function () { toast('Não consegui gerar o download.'); }); });
-  $('capBack').addEventListener('click', function () { capRevoke(); capCur = null; $('capDetail').hidden = true; $('capListView').hidden = false; capMsg(''); capRender(); });
+  $('capBack').addEventListener('click', function () { capOpenSeq++; capRevoke(); capCur = null; $('capDetail').hidden = true; $('capListView').hidden = false; capMsg(''); capRender(); });
   $('capDel').addEventListener('click', function () {
     var btn = this;
     twoStep(btn, 'Apagar para sempre?', async function () {

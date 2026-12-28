@@ -133,3 +133,16 @@ BAIXAR O CONTEUDO DA CAPSULA
 - Depois de aberta, a capsula tem o botao "Baixar tudo": gera um .zip com o texto (texto.txt) e todos os arquivos (PDF e imagens). Se a capsula so tem texto, baixa um .txt.
 - Cada imagem e cada PDF tambem tem seu proprio botao "Baixar".
 - Nao precisa mexer no Supabase.
+
+CAPSULA: IMAGENS DUPLICADAS / LENTAS
+- Corrigido na agenda (nao no Supabase): abrir a capsula com dois cliques seguidos (ou "Abrir agora" + Abrir) disparava duas cargas e as imagens apareciam em dobro. Agora so a ultima carga vale.
+- Os arquivos agora baixam em paralelo e cada um aparece assim que chega ("Carregando..." enquanto isso). "Baixar tudo" so habilita quando tudo carregou.
+
+TABELA DO MES: TABELA OU CALENDARIO
+- Em "Feriados e atividades academicas" ha um seletor Tabela | Calendario. A escolha fica lembrada neste aparelho.
+- O calendario mostra o mes em grade com as mesmas marcacoes (Feriado, Feriado local/Ponto facultativo, Academico); clicar numa marcacao leva a semana do dia.
+- Ao passar o mouse (ou focar/tocar) nas marcacoes aparece um texto com o tipo, a descricao e a data. Vale no calendario, na coluna Tipo da tabela e nos cartoes da semana.
+- Nao precisa mexer no Supabase.
+- Calendario do mes simplificado: sem caixas em cada dia, so linhas finas entre as semanas, numero do dia discreto e hoje em circulo preenchido. A legenda foi removida (o tipo aparece ao passar o mouse).
+- Calendario do mes: agora mostra so os dias; feriados e atividades aparecem como uma barrinha colorida e o texto (tipo, descricao e data) so aparece ao passar o mouse (ou tocar) na barrinha.
+- Calendario do mes: a nota do dia fica num painel abaixo da grade (entre ela e o calendario semanal). Ela so aparece ao passar o mouse, focar ou tocar num dia marcado; clicar no dia fixa a nota (clicar de novo solta) e ha o link 'Ver a semana deste dia'.
