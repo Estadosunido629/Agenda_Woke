@@ -147,3 +147,16 @@ TABELA DO MES: TABELA OU CALENDARIO
 - Calendario do mes: agora mostra so os dias; feriados e atividades aparecem como uma barrinha colorida e o texto (tipo, descricao e data) so aparece ao passar o mouse (ou tocar) na barrinha.
 - Calendario do mes: a nota do dia fica num painel abaixo da grade (entre ela e o calendario semanal). Ela so aparece ao passar o mouse, focar ou tocar num dia marcado; clicar no dia fixa a nota (clicar de novo solta) e ha o link 'Ver a semana deste dia'.
 - Calendario do mes (visao Calendario) agora mostra tudo: feriados, feriados locais/pontos facultativos, atividades academicas, eventos, aniversarios e trocas de estacao (barra listrada), com legenda de cores. A visao Tabela continua so com feriados e atividades academicas.
+
+PRAZO (DEADLINE) NAS ANOTACOES
+- Nas anotacoes do dia e da semana ha o botao "Prazo" (data + horario opcional). Tambem da para editar o prazo no menu "Editar".
+- A anotacao mostra um selo "Prazo dd/mm · faltam N dias" (ou "hoje", "amanha").
+- Se o prazo passar (sem horario = fim do dia; com horario = na hora marcada) e a anotacao nao estiver Concluida, ela vira Malsucedida automaticamente (fica gravado). Editar o prazo para uma data futura reabre as que viraram sozinhas.
+- Faltando 3 dias ou menos, verde/amarelo/sem cor ficam vermelhos (so visual, nao altera a cor escolhida).
+- Tabela do mes: secao "Prazos dos proximos 20 dias" com os pendentes amarelos/vermelhos/sem cor (verde so aparece quando vira vermelho), mostrando dias que faltam e urgencia. Concluidas e malsucedidas saem. O Calendario do mes mostra os mesmos prazos em barras tracejadas (cor = urgencia).
+- Nao precisa mexer no Supabase: o prazo viaja junto com as anotacoes.
+
+AVISO DE PRAZO (POP-UP)
+- Quando falta 1 dia para o prazo, abre um pop-up "Prazo chegando" listando as anotacoes. Prazo so com data: avisa a partir do comeco do dia anterior. Prazo com horario: avisa 24 h antes da hora marcada.
+- Cada anotacao e avisada uma vez por aparelho; se mudar o prazo, avisa de novo. "Ver" leva a semana da anotacao. Nao interrompe outra janela aberta (espera ela fechar).
+- Concluidas e malsucedidas nao geram aviso. Nao precisa mexer no Supabase.

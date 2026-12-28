@@ -290,6 +290,29 @@ button { cursor: pointer; }
 .mc-cell.has { cursor: pointer; }
 .mc-cell.has:hover, .mc-cell.sel { background: color-mix(in srgb, var(--line) 35%, transparent); border-radius: 6px; }
 .mc-cell.sel { outline: 1.5px solid var(--ink); outline-offset: -1px; }
+small.dl { display: block; flex: none; align-self: flex-start; width: fit-content; max-width: 100%; margin-top: 4px; font-size: 11.5px; font-weight: 600; line-height: 1.3; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+small.dl[data-u="r"] { background: var(--u-r); border-color: var(--u-r); color: #fff; }
+small.dl[data-u="y"] { background: var(--u-y); border-color: var(--u-y); color: #1a1a1a; }
+small.dl[data-u="g"] { background: var(--u-g); border-color: var(--u-g); color: #fff; }
+small.dl.dl-miss { border-style: dashed; text-decoration: line-through; }
+.dl-tg { font-size: 12px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; }
+.dl-tg[aria-expanded="true"] { border-color: var(--ink); }
+.dl-row { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; flex-basis: 100%; margin-top: 4px; }
+.dl-row[hidden] { display: none; }
+.dl-row .pf { flex: 1 1 120px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.dl-row input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; min-width: 0; }
+tr.mt-sub th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-top: 14px; font-weight: 600; }
+.ev.ev-prz { color: #fff; }
+.ev.ev-prz[data-u="r"] { background: var(--u-r); } .ev.ev-prz[data-u="y"] { background: var(--u-y); color: #1a1a1a; }
+.mc-mark.mc-prz { background: repeating-linear-gradient(90deg, var(--pc) 0 7px, transparent 7px 10px); }
+.mc-mark.mc-prz.u-r { --pc: var(--u-r); } .mc-mark.mc-prz.u-y { --pc: var(--u-y); }
+.mt-note .dot.d-prz { background: var(--u-y); } .mt-note .dot.d-prz.u-r { background: var(--u-r); }
+.dl-due { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dl-due li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.dl-due .udot { flex: none; margin-top: 4px; }
+.dl-due .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.dl-due .tx small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.dl-due button { flex: none; font-size: 12px; padding: 4px 10px; border: 1px solid var(--ink); border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; }
 .mc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
 .mc-h { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center; padding-bottom: 2px; }
 .mc-cell { min-height: 46px; border-top: 1px solid var(--line); padding: 5px 3px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -678,6 +701,17 @@ body.modal-open { overflow: hidden; }
         <small>Rascunhos ficam salvos na sua conta (texto, data e arquivos) e não são lacrados: dá para editar quando quiser.</small>
       </form>
         <p id="capFormMsg" role="status"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="dlDueModal" hidden>
+    <div class="mcard" role="alertdialog" aria-modal="true" aria-labelledby="dlDueH" tabindex="-1">
+      <div class="mhead"><h3 id="dlDueH">Prazo chegando</h3></div>
+      <div class="mbody">
+        <p id="dlDueTxt"></p>
+        <ul class="dl-due" id="dlDueList"></ul>
+        <div class="actions"><button class="btn primary" id="dlDueOk" type="button" data-close>Entendi</button></div>
       </div>
     </div>
   </div>
@@ -1493,7 +1527,11 @@ body.modal-open { overflow: hidden; }
     ['', 'p', 'x', 'd', 'm'].forEach(function (v) {
       var mi = document.createElement('button'); mi.type = 'button'; mi.setAttribute('role', 'menuitemradio');
       mi.setAttribute('aria-checked', String(v === st)); mi.textContent = ST[v];
-      mi.addEventListener('click', function () { closeStMenu(false); setSt(it, v); o.persist(); o.redraw(); });
+      mi.addEventListener('click', function () {
+        closeStMenu(false);
+        if (it.p && v !== 'd' && v !== 'm' && dlExpired(it)) { toast('O prazo já passou. Edite o prazo da anotação para reabri-la.', 4500); return; }
+        setSt(it, v); if (v !== 'm') delete it.am; o.persist(); o.redraw();
+      });
       menu.appendChild(mi);
     });
     btn.addEventListener('click', function (e) {
@@ -1573,8 +1611,17 @@ body.modal-open { overflow: hidden; }
       panel.appendChild(lblField('Texto', ti));
       if (isDay) { tm = mkInput('time', it.h, 'Horário (opcional)'); dt = mkInput('date', ctx.key, 'Dia da anotação'); panel.appendChild(lblField('Dia', dt, 'half')); panel.appendChild(lblField('Horário (opcional)', tm, 'half')); }
       else { dt = mkInput('date', ctx.wk, 'Qualquer dia da semana de destino'); panel.appendChild(lblField('Semana (escolha qualquer dia dela)', dt)); }
+      var dd = mkInput('date', it.p || '', 'Prazo (data)'), dtm = mkInput('time', it.pt || '', 'Horário do prazo (opcional)');
+      panel.appendChild(lblField('Prazo (opcional)', dd, 'half')); panel.appendChild(lblField('Horário do prazo (opcional)', dtm, 'half'));
       okCancel(function () {
         var t = ti.value.trim(); if (!t) { toast('Escreva o texto da anotação.'); ti.focus(); return; }
+        if (dd.value) {
+          if (!RE_YMD.test(dd.value)) { toast('Prazo inválido.'); dd.focus(); return; }
+          var probe = { p: dd.value, pt: dtm.value || '' };
+          if ((dd.value !== it.p || (dtm.value || '') !== (it.pt || '')) && Date.now() > dlEnd(probe).getTime()) { toast('Esse prazo já passou.'); dd.focus(); return; }
+          it.p = dd.value; if (dtm.value) it.pt = dtm.value; else delete it.pt;
+          if (it.am && Date.now() <= dlEnd(it).getTime()) { delete it.s; delete it.am; }
+        } else { delete it.p; delete it.pt; if (it.am) { delete it.s; delete it.am; } }
         it.t = t;
         if (isDay) {
           if (tm.value) it.h = tm.value; else delete it.h;
@@ -1657,6 +1704,110 @@ body.modal-open { overflow: hidden; }
     persistWeek(); renderWeekNotes(); toast('Anotação adiada para a semana de ' + shortKey(to, parseYmd(to).getFullYear()) + '.');
   }
 
+  /* ---------- prazo (deadline) das anotações ---------- */
+  function dlEnd(it) { var d = parseYmd(it.p); if (it.pt) { var t = it.pt.split(':'); d.setHours(+t[0], +t[1], 0, 0); } else d.setHours(23, 59, 59, 999); return d; }
+  function dlExpired(it) { return !!it.p && Date.now() > dlEnd(it).getTime(); }
+  function dlDays(it) { var a = parseYmd(it.p); return Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000); }
+  function dlOpen(it) { return !!it.p && !it.d && it.s !== 'm'; }
+  function dlEff(it) { return (dlOpen(it) && dlDays(it) <= 3) ? 'r' : (it.u || ''); }
+  function dlWhenN(n, pt) { return n <= 0 ? 'hoje' + (pt ? ' às ' + pt : '') : n === 1 ? 'amanhã' + (pt ? ' às ' + pt : '') : 'faltam ' + n + ' dias'; }
+  function dlShort(it) { return it.p.slice(8) + '/' + it.p.slice(5, 7) + (it.pt ? ' ' + it.pt : ''); }
+  function dlChip(it) {
+    if (!it.p) return null;
+    var c = document.createElement('small'); c.className = 'dl';
+    if (it.d) c.textContent = 'Prazo ' + dlShort(it);
+    else if (it.s === 'm') { c.className += ' dl-miss'; c.textContent = (it.am ? 'Venceu em ' : 'Prazo era ') + dlShort(it); }
+    else {
+      var eff = dlEff(it); if (eff) c.setAttribute('data-u', eff);
+      c.textContent = 'Prazo ' + dlShort(it) + ' · ' + dlWhenN(dlDays(it), it.pt);
+      if (eff === 'r' && it.u !== 'r') c.title = 'Ficou vermelha automaticamente: faltam 3 dias ou menos.';
+    }
+    return c;
+  }
+  /* quem passou do prazo sem estar concluída vira Malsucedida (gravado) */
+  function autoFail() {
+    var nd = 0, nw = 0;
+    function chk(it) { if (it && it.p && !it.d && it.s !== 'm' && dlExpired(it)) { it.s = 'm'; it.am = 1; return 1; } return 0; }
+    Object.keys(notes).forEach(function (k) { (notes[k] || []).forEach(function (it) { nd += chk(it); }); });
+    Object.keys(weekNotes).forEach(function (k) { (weekNotes[k] || []).forEach(function (it) { nw += chk(it); }); });
+    if (nd) persistNotes(); if (nw) persistWeek();
+    return nd + nw;
+  }
+  function runAutoFail() {
+    var n = autoFail();
+    if (n) { render(); toast(n === 1 ? 'Uma anotação passou do prazo e virou Malsucedida.' : n + ' anotações passaram do prazo e viraram Malsucedidas.', 5000); }
+  }
+  /* aviso em janela quando falta 1 dia (ou 24 h, se o prazo tem horário) */
+  var DL_ASKED = 'woke:dl:asked';
+  function dlAskedLoad() { try { var o = JSON.parse(localStorage.getItem(DL_ASKED) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function dlAlertAt(it) { return it.pt ? dlEnd(it).getTime() - 86400000 : parseYmd(it.p).getTime() - 86400000; }
+  function dlSig(it) { return it.p + 'T' + (it.pt || ''); }
+  function dlLeftTxt(it) {
+    var ms = dlEnd(it).getTime() - Date.now(), d = dlDays(it);
+    var base = d <= 0 ? 'hoje' + (it.pt ? ' às ' + it.pt : '') : 'amanhã' + (it.pt ? ' às ' + it.pt : '');
+    if (it.pt && ms < 86400000) { var h = Math.ceil(ms / 3600000); base += ' · ' + (ms < 3600000 ? 'em menos de 1 h' : 'em cerca de ' + h + ' h'); }
+    return 'Prazo ' + dlShort(it) + ' · ' + base;
+  }
+  function dlWatch() {
+    if (openModal) return;                                  /* não interrompe outra janela */
+    var asked = dlAskedLoad(), due = [], ids = {}, now = Date.now();
+    function chk(it, kind, key) {
+      if (!it || !it.p) return; ids[it.id] = 1;
+      if (!dlOpen(it) || dlExpired(it) || now < dlAlertAt(it) || asked[it.id] === dlSig(it)) return;
+      due.push({ it: it, kind: kind, key: key });
+    }
+    Object.keys(notes).forEach(function (k) { (notes[k] || []).forEach(function (it) { chk(it, 'd', k); }); });
+    Object.keys(weekNotes).forEach(function (k) { (weekNotes[k] || []).forEach(function (it) { chk(it, 'w', k); }); });
+    if (!due.length) return;
+    due.sort(function (a, b) { return dlEnd(a.it) - dlEnd(b.it); });
+    due.forEach(function (r) { asked[r.it.id] = dlSig(r.it); });
+    Object.keys(asked).forEach(function (id) { if (!ids[id]) delete asked[id]; });
+    try { localStorage.setItem(DL_ASKED, JSON.stringify(asked)); } catch (e) {}
+    $('dlDueTxt').textContent = due.length === 1 ? 'Falta 1 dia ou menos para o prazo desta anotação:' : 'Falta 1 dia ou menos para o prazo destas ' + due.length + ' anotações:';
+    var ul = $('dlDueList'); ul.innerHTML = '';
+    due.forEach(function (r) {
+      var li = document.createElement('li'), dot = document.createElement('i'), tx = document.createElement('div'), sm = document.createElement('small');
+      dot.className = 'udot'; var eff = dlEff(r.it); if (eff) dot.setAttribute('data-u', eff);
+      tx.className = 'tx'; tx.appendChild(document.createTextNode(r.it.t)); sm.textContent = dlLeftTxt(r.it); tx.appendChild(sm);
+      var go = document.createElement('button'); go.type = 'button'; go.textContent = 'Ver';
+      go.addEventListener('click', function () { hideModal(); current = weekStartOf(parseYmd(r.key)); render(); $('week').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+      li.appendChild(dot); li.appendChild(tx); li.appendChild(go); ul.appendChild(li);
+    });
+    showModal('dlDueModal', $('dlDueOk'));
+  }
+  /* anotações com prazo nos próximos 20 dias, pendentes e que não sejam verdes */
+  function dlCollect() {
+    var out = [];
+    function add(it, kind, key) {
+      if (!dlOpen(it) || dlExpired(it)) return;
+      var dd = dlDays(it); if (dd < 0 || dd > 20) return;
+      var eff = dlEff(it) || 'y'; if (eff === 'g') return;
+      out.push({ it: it, kind: kind, key: key, days: dd, u: eff });
+    }
+    Object.keys(notes).forEach(function (k) { (notes[k] || []).forEach(function (it) { add(it, 'd', k); }); });
+    Object.keys(weekNotes).forEach(function (k) { (weekNotes[k] || []).forEach(function (it) { add(it, 'w', k); }); });
+    out.sort(function (a, b) { return (dlEnd(a.it) - dlEnd(b.it)) || ((a.u === 'r' ? 0 : 1) - (b.u === 'r' ? 0 : 1)); });
+    return out;
+  }
+  function buildDlInputs() {
+    var row = document.createElement('div'); row.className = 'dl-row'; row.hidden = true;
+    var di = mkInput('date', '', 'Prazo (data)'), ti = mkInput('time', '', 'Horário do prazo (opcional)');
+    row.appendChild(lblField('Prazo', di)); row.appendChild(lblField('Horário (opcional)', ti));
+    var tg = mkBtn('Prazo', 'dl-tg', function () { row.hidden = !row.hidden; tg.setAttribute('aria-expanded', String(!row.hidden)); if (!row.hidden) di.focus(); });
+    tg.setAttribute('aria-expanded', 'false'); tg.title = 'Definir um prazo (deadline)';
+    return {
+      toggle: tg, row: row,
+      read: function () {
+        if (!di.value) return {};
+        if (!RE_YMD.test(di.value)) return { err: 'Prazo inválido.' };
+        var o = { p: di.value }; if (ti.value) o.pt = ti.value;
+        if (Date.now() > dlEnd(o).getTime()) return { err: 'Esse prazo já passou.' };
+        return o;
+      },
+      clear: function () { di.value = ''; ti.value = ''; row.hidden = true; tg.setAttribute('aria-expanded', 'false'); }
+    };
+  }
+
   function refreshList(key, ul, countEl) {
     var list = notes[key] || [];
     ul.innerHTML = '';
@@ -1673,9 +1824,9 @@ body.modal-open { overflow: hidden; }
       var it = v.x;
       var li = document.createElement('li'); li.className = 'item st-' + (stOf(it) || 'n') + (it.d ? ' done' : '');
       var db = document.createElement('button'); db.type = 'button'; db.className = 'dotbtn';
-      var dot = document.createElement('i'); dot.className = 'udot'; if (it.u && URG[it.u]) dot.setAttribute('data-u', it.u);
+      var dot = document.createElement('i'); dot.className = 'udot'; var effU = dlEff(it); if (effU && URG[effU]) dot.setAttribute('data-u', effU);
       var lbl = 'Urgência: ' + (it.u && URG[it.u] ? URG[it.u] : 'sem nível') + '. Clique para mudar.';
-      db.title = lbl; db.setAttribute('aria-label', lbl + ' ' + it.t);
+      db.title = lbl + (dlEff(it) !== (it.u || '') ? ' Vermelho automático: o prazo está a 3 dias ou menos.' : ''); db.setAttribute('aria-label', lbl + ' ' + it.t);
       db.appendChild(dot);
       db.addEventListener('click', function () {
         var nx = URG_CYCLE[(URG_CYCLE.indexOf(it.u || '') + 1) % URG_CYCLE.length];
@@ -1685,6 +1836,7 @@ body.modal-open { overflow: hidden; }
       var body = document.createElement('div'); body.className = 'body';
       if (it.h) { var tm = document.createElement('b'); tm.className = 'tm'; tm.textContent = it.h; body.appendChild(tm); }
       var sp = document.createElement('span'); sp.textContent = it.t; body.appendChild(sp);
+      var dc = dlChip(it); if (dc) body.appendChild(dc);
       var mt = buildMeta(it, {
         persist: persistNotes, redraw: function () { refreshList(key, ul, countEl); },
         originLabel: function (a) { return 'adiada de ' + shortKey(a, key.slice(0, 4)); },
@@ -1802,8 +1954,9 @@ body.modal-open { overflow: hidden; }
       ub.addEventListener('click', function () { setSel(sel === u ? '' : u); });
       grp.appendChild(ub);
     });
-    opts.appendChild(tmIn); opts.appendChild(grp);
-    form.appendChild(row); form.appendChild(opts); el.appendChild(form);
+    var dlb = buildDlInputs();
+    opts.appendChild(tmIn); opts.appendChild(grp); opts.appendChild(dlb.toggle);
+    form.appendChild(row); form.appendChild(opts); form.appendChild(dlb.row); el.appendChild(form);
     var more = document.createElement('button'); more.type = 'button'; more.className = 'more'; more.textContent = '+ evento neste dia';
     more.addEventListener('click', function () { openForm(null, key); });
     el.appendChild(more);
@@ -1813,8 +1966,9 @@ body.modal-open { overflow: hidden; }
       var rec = { id: uid(), t: t, d: false };
       if (tmIn.value) rec.h = tmIn.value;
       if (sel) rec.u = sel;
+      var dr = dlb.read(); if (dr.err) { toast(dr.err); return; } if (dr.p) { rec.p = dr.p; if (dr.pt) rec.pt = dr.pt; }
       (notes[key] = notes[key] || []).push(rec);
-      inp.value = ''; tmIn.value = ''; setSel(''); persistNotes(); refreshList(key, ul, cnt); inp.focus();
+      inp.value = ''; tmIn.value = ''; setSel(''); dlb.clear(); persistNotes(); refreshList(key, ul, cnt); inp.focus();
     });
     refreshList(key, ul, cnt);
     return el;
@@ -1836,6 +1990,10 @@ body.modal-open { overflow: hidden; }
         r = { s: d, e: d, c: x.c, t: x.c === 'bday' ? evLabel(x, y) : x.t }; byId[x.id] = r; list.push(r);
       });
     }
+    if (full) dlCollect().forEach(function (r) {
+      var a = parseYmd(r.it.p);
+      if (a.getFullYear() === y && a.getMonth() === m) list.push({ s: a.getDate(), e: a.getDate(), c: 'prz', t: r.it.t, u: r.u, w: dlWhenN(r.days, r.it.pt) });
+    });
     list.sort(function (a, b) { return (a.s - b.s) || (CAT_ORDER[a.c] - CAT_ORDER[b.c]) || a.t.localeCompare(b.t, 'pt-BR'); });
     return list;
   }
@@ -1856,9 +2014,9 @@ body.modal-open { overflow: hidden; }
     var t = document.createElement('h5'); t.textContent = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][new Date(y, m, d).getDay()] + ', ' + d + ' de ' + MONTHS[m].toLowerCase(); box.appendChild(t);
     hs.forEach(function (it) {
       var r = document.createElement('div'); r.className = 'row';
-      var dt = document.createElement('span'); dt.className = 'dot d-' + it.c + (it.c === 'sea' ? ' sea-' + it.k : '');
+      var dt = document.createElement('span'); dt.className = 'dot d-' + it.c + (it.c === 'sea' ? ' sea-' + it.k : it.c === 'prz' ? ' u-' + it.u : '');
       var tx = document.createElement('span'); tx.appendChild(document.createTextNode(it.t));
-      var k = document.createElement('span'); k.className = 'k'; k.textContent = ' · ' + CATS[it.c] + (it.s !== it.e ? ' · dias ' + it.s + ' a ' + it.e : ''); tx.appendChild(k);
+      var k = document.createElement('span'); k.className = 'k'; k.textContent = ' · ' + CATS[it.c] + (it.c === 'prz' ? ' · ' + it.w + ' · ' + URG[it.u] : '') + (it.s !== it.e ? ' · dias ' + it.s + ' a ' + it.e : ''); tx.appendChild(k);
       r.appendChild(dt); r.appendChild(tx); box.appendChild(r);
     });
     var g = document.createElement('button'); g.type = 'button'; g.className = 'go'; g.textContent = 'Ver a semana deste dia';
@@ -1877,7 +2035,7 @@ body.modal-open { overflow: hidden; }
       var num = document.createElement('span'); num.className = 'mc-n'; num.textContent = d; cell.appendChild(num);
       var here = items.filter(function (it) { return d >= it.s && d <= it.e; });
       here.forEach(function (it) {
-        var b = document.createElement('span'); b.className = 'mc-mark ' + (it.c === 'sea' ? 'mc-sea sea-' + it.k : 'ev-' + it.c); cell.appendChild(b);
+        var b = document.createElement('span'); b.className = 'mc-mark ' + (it.c === 'sea' ? 'mc-sea sea-' + it.k : it.c === 'prz' ? 'mc-prz u-' + it.u : 'ev-' + it.c); cell.appendChild(b);
       });
       if (here.length) {
         cell.classList.add('has'); cell.tabIndex = 0; cell.setAttribute('role', 'button');
@@ -1899,8 +2057,8 @@ body.modal-open { overflow: hidden; }
     }
     box.appendChild(grid);
     var lg = document.createElement('div'); lg.className = 'mc-leg';
-    [['hol', 'Feriado'], ['mun', 'Feriado local/Ponto facultativo'], ['acad', 'Acadêmico'], ['evt', 'Evento'], ['bday', 'Aniversário'], ['sea', 'Estação']].forEach(function (q) {
-      var sp = document.createElement('span'), i = document.createElement('i'); i.className = 'mc-mark ' + (q[0] === 'sea' ? 'mc-sea sea-sum' : 'ev-' + q[0]); i.style.height = '6px'; sp.appendChild(i); sp.appendChild(document.createTextNode(q[1])); lg.appendChild(sp);
+    [['hol', 'Feriado'], ['mun', 'Feriado local/Ponto facultativo'], ['acad', 'Acadêmico'], ['evt', 'Evento'], ['bday', 'Aniversário'], ['sea', 'Estação'], ['prz', 'Prazo (cor = urgência)']].forEach(function (q) {
+      var sp = document.createElement('span'), i = document.createElement('i'); i.className = 'mc-mark ' + (q[0] === 'sea' ? 'mc-sea sea-sum' : q[0] === 'prz' ? 'mc-prz u-y' : 'ev-' + q[0]); i.style.height = '6px'; sp.appendChild(i); sp.appendChild(document.createTextNode(q[1])); lg.appendChild(sp);
     });
     box.appendChild(lg);
     mcPin = null; mcPinItems = []; mcKey = '#'; mcShow(y, m, null, []);
@@ -1932,9 +2090,10 @@ body.modal-open { overflow: hidden; }
   function renderMonthTable(m, y) {
     var items = monthItems(y, m), full = monthItems(y, m, true), tb = $('mtBody'); tb.innerHTML = '';
     $('mtTitle').textContent = MONTHS[m] + ' de ' + y;
-    $('mtCount').textContent = String(items.length); $('mtCount').hidden = !items.length;
-    renderMonthCal(m, y, full); applyMtView(!!items.length, !!full.length);
-    $('mtEmpty').textContent = 'Nenhum feriado ou atividade acadêmica em ' + MONTHS[m].toLowerCase() + '.';
+    var dls = dlCollect(), nTot = items.length + dls.length;
+    $('mtCount').textContent = String(nTot); $('mtCount').hidden = !nTot;
+    renderMonthCal(m, y, full); applyMtView(!!nTot, !!full.length);
+    $('mtEmpty').textContent = 'Nenhum feriado, atividade acadêmica ou prazo em ' + MONTHS[m].toLowerCase() + '.';
     var td0 = today.getFullYear() === y && today.getMonth() === m ? today.getDate() : (new Date(y, m, 1) < today ? 99 : 0);
     items.forEach(function (it) {
       var tr = document.createElement('tr');
@@ -1949,6 +2108,20 @@ body.modal-open { overflow: hidden; }
       var c3 = document.createElement('td'); c3.textContent = it.t;
       tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tb.appendChild(tr);
     });
+    if (dls.length) {
+      var sh = document.createElement('tr'); sh.className = 'mt-sub'; var th = document.createElement('th'); th.colSpan = 3; th.scope = 'colgroup'; th.textContent = 'Prazos dos próximos 20 dias'; sh.appendChild(th); tb.appendChild(sh);
+      dls.forEach(function (r) {
+        var it = r.it, dte = parseYmd(it.p), tr = document.createElement('tr');
+        var c1 = document.createElement('td'), b = document.createElement('button'); b.type = 'button'; b.className = 'mt-day';
+        b.textContent = dte.getDate() + '/' + (dte.getMonth() + 1) + ' · ' + WDM[dte.getDay()] + (it.pt ? ' ' + it.pt : '');
+        b.title = 'Ir para a semana desta anotação';
+        b.addEventListener('click', function () { current = weekStartOf(parseYmd(r.kind === 'd' ? r.key : r.key)); render(); $('week').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+        c1.appendChild(b);
+        var c2 = document.createElement('td'), ch = document.createElement('span'); ch.className = 'ev ev-prz lg'; ch.setAttribute('data-u', r.u); ch.textContent = URG[r.u]; c2.appendChild(ch);
+        var c3 = document.createElement('td'); c3.appendChild(document.createTextNode(it.t + ' · ')); var wn = document.createElement('b'); wn.textContent = dlWhenN(r.days, it.pt); c3.appendChild(wn);
+        tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tb.appendChild(tr);
+      });
+    }
   }
 
   function render() {
@@ -1988,7 +2161,7 @@ body.modal-open { overflow: hidden; }
     }
     var items = list.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) {
       var da = (a.x.d || a.x.s === 'm') ? 1 : 0, db = (b.x.d || b.x.s === 'm') ? 1 : 0; if (da !== db) return da - db;
-      var ia = a.x.u ? IMP_ORDER[a.x.u] : 3, ib = b.x.u ? IMP_ORDER[b.x.u] : 3;
+      var ea = dlEff(a.x), eb = dlEff(b.x), ia = ea ? IMP_ORDER[ea] : 3, ib = eb ? IMP_ORDER[eb] : 3;
       return (ia - ib) || (a.i - b.i);
     });
     var ul = document.createElement('ul'); ul.className = 'items';
@@ -1996,9 +2169,9 @@ body.modal-open { overflow: hidden; }
       var it = v.x;
       var li = document.createElement('li'); li.className = 'item st-' + (stOf(it) || 'n') + (it.d ? ' done' : '');
       var db = document.createElement('button'); db.type = 'button'; db.className = 'dotbtn';
-      var dot = document.createElement('i'); dot.className = 'udot'; if (it.u && URG[it.u]) dot.setAttribute('data-u', it.u);
+      var dot = document.createElement('i'); dot.className = 'udot'; var effU = dlEff(it); if (effU && URG[effU]) dot.setAttribute('data-u', effU);
       var lbl = 'Urgência: ' + (it.u && URG[it.u] ? URG[it.u] : 'sem nível') + '. Clique para mudar.';
-      db.title = lbl; db.setAttribute('aria-label', lbl + ' ' + it.t); db.appendChild(dot);
+      db.title = lbl + (dlEff(it) !== (it.u || '') ? ' Vermelho automático: o prazo está a 3 dias ou menos.' : ''); db.setAttribute('aria-label', lbl + ' ' + it.t); db.appendChild(dot);
       db.addEventListener('click', function () {
         var cyc = ['', 'r', 'y', 'g'], nx = cyc[(cyc.indexOf(it.u || '') + 1) % cyc.length];
         if (nx) it.u = nx; else delete it.u;
@@ -2006,6 +2179,7 @@ body.modal-open { overflow: hidden; }
       });
       var body = document.createElement('div'); body.className = 'body';
       var sp = document.createElement('span'); sp.textContent = it.t; body.appendChild(sp);
+      var dc = dlChip(it); if (dc) body.appendChild(dc);
       var thisWk = wnKey;
       var mt = buildMeta(it, {
         persist: persistWeek, redraw: renderWeekNotes,
@@ -2024,14 +2198,17 @@ body.modal-open { overflow: hidden; }
     $('wnRange').textContent = fmtRange(days[0], days[6]);
     renderWeekNotes();
   }
+  var wnDl = buildDlInputs();
+  $('wnForm').insertBefore(wnDl.toggle, $('wnForm').querySelector('.go')); $('wnForm').appendChild(wnDl.row);
   $('wnForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var t = $('wnItem').value.trim(); if (!t) return;
     var list = weekNotes[wnKey] = weekNotes[wnKey] || [];
     if (list.length >= 200) { toast('Limite de 200 anotações por semana.'); return; }
     var rec = { id: uid(), t: t, d: false }; if (wnSel) rec.u = wnSel;
+    var dr = wnDl.read(); if (dr.err) { toast(dr.err); return; } if (dr.p) { rec.p = dr.p; if (dr.pt) rec.pt = dr.pt; }
     list.push(rec);
-    $('wnItem').value = ''; setWnSel('');
+    $('wnItem').value = ''; setWnSel(''); wnDl.clear();
     persistWeek(); renderWeekNotes(); $('wnItem').focus();
   });
 
@@ -2061,6 +2238,9 @@ body.modal-open { overflow: hidden; }
     render();
   }
   setInterval(checkDay, 30000);
+  setInterval(function () { runAutoFail(); dlWatch(); }, 15000);
+  window.addEventListener('focus', runAutoFail);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) runAutoFail(); });
   window.addEventListener('focus', checkDay);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDay(); });
   $('jump').addEventListener('change', function (e) {
@@ -2120,8 +2300,8 @@ body.modal-open { overflow: hidden; }
     else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
   });
   /* ---------- eventos: lógica ---------- */
-  var CATS = { hol: 'Feriado', mun: 'Feriado local/Ponto facultativo', evt: 'Evento', bday: 'Aniversário', acad: 'Acadêmico', sea: 'Estação' };
-  var CAT_ORDER = { hol: 0, mun: 1, evt: 2, bday: 3, acad: 4, sea: 5 };
+  var CATS = { hol: 'Feriado', mun: 'Feriado local/Ponto facultativo', evt: 'Evento', bday: 'Aniversário', acad: 'Acadêmico', sea: 'Estação', prz: 'Prazo' };
+  var CAT_ORDER = { hol: 0, mun: 1, evt: 2, bday: 3, acad: 4, sea: 5, prz: 6 };
   function eventsOn(key) {
     var out = [];
     events.forEach(function (ev) {
@@ -2269,6 +2449,8 @@ body.modal-open { overflow: hidden; }
     var re = /^\d{4}-\d{2}-\d{2}$/;
     function keepSt(n, r) {
       if (!r.d && (n.s === 'p' || n.s === 'x' || n.s === 'm')) r.s = n.s;
+      if (typeof n.p === 'string' && re.test(n.p)) { r.p = n.p; if (typeof n.pt === 'string' && /^\d{2}:\d{2}$/.test(n.pt)) r.pt = n.pt; }
+      if (n.am && r.s === 'm') r.am = 1;
       if (typeof n.a === 'string' && re.test(n.a)) r.a = n.a;
       if (typeof n.n === 'number' && n.n > 0) r.n = Math.min(99, Math.floor(n.n));
     }
@@ -3309,7 +3491,10 @@ body.modal-open { overflow: hidden; }
   });
 
   resetForm(); renderEvList();
+  var nfail = autoFail();
   render();
+  setTimeout(dlWatch, 600);
+  if (nfail) toast(nfail === 1 ? 'Uma anotação passou do prazo e virou Malsucedida.' : nfail + ' anotações passaram do prazo e viraram Malsucedidas.', 5000);
   initImgs();
 })();
 </script>
