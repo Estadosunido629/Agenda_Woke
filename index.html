@@ -296,10 +296,17 @@ button { cursor: pointer; }
 .mc-cell.blank { border-top-color: transparent; }
 .mc-n { font-size: 12px; font-weight: 500; line-height: 18px; color: var(--muted); align-self: flex-start; min-width: 18px; text-align: center; border-radius: 9px; padding: 0 3px; }
 .mc-cell.td .mc-n { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-span.mc-mark { display: block; width: 100%; height: 8px; border: 0; padding: 0; border-radius: 4px; font-size: 0; cursor: pointer; }
+.mc-mark { display: block; width: 100%; height: 8px; border: 0; padding: 0; border-radius: 4px; font-size: 0; cursor: pointer; }
 .mc-cell.td { }
 @media (max-width: 600px) { .mc-cell { min-height: 40px; padding: 4px 2px; } }
-span.mc-mark.ev-mun { background: var(--holiday); }
+.mc-mark.ev-mun { background: var(--holiday); }
+.mc-mark.ev-evt { background: #3E7BFA; border: 0; padding: 0; }
+.mc-mark.ev-bday { background-color: var(--bday-bg); background-image: none; padding: 0; }
+.mc-mark.mc-sea { background: repeating-linear-gradient(135deg, var(--sea) 0 4px, transparent 4px 7px); box-shadow: inset 0 0 0 1px var(--sea); }
+.mt-note .dot.d-evt { background: #3E7BFA; } .mt-note .dot.d-bday { background: var(--bday-bg); box-shadow: inset 0 0 0 1px #c9a400; } .mt-note .dot.d-sea { background: var(--sea); }
+.mc-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 11.5px; color: var(--muted); }
+.mc-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.mc-leg i.mc-mark { display: inline-block; width: 16px; height: 6px; border-radius: 3px; }
 }
 .wtip { position: fixed; z-index: 200; max-width: min(280px, 86vw); background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.35; padding: 6px 9px; border-radius: 8px; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.28); }
 .wtip b { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; opacity: .75; margin-bottom: 2px; font-weight: 600; }
@@ -838,7 +845,7 @@ body.modal-open { overflow: hidden; }
 
   <details class="mtab" id="mtab" open>
     <summary>
-      <h3>Feriados e atividades acadêmicas</h3>
+      <h3 id="mtH">Feriados e atividades acadêmicas</h3>
       <span class="mt-month" id="mtTitle"></span>
       <span class="pill count" id="mtCount" hidden></span>
     </summary>
@@ -1815,17 +1822,18 @@ body.modal-open { overflow: hidden; }
 
   /* ---------- tabela do mês: feriados e atividades acadêmicas ---------- */
   var WDM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-  function monthItems(y, m) {
+  function monthItems(y, m, full) {
     var n = new Date(y, m + 1, 0).getDate(), hols = holidays(y), list = [], byId = {};
     for (var d = 1; d <= n; d++) {
       var key = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
       if (hols[key] && !getHid()['h|' + key]) list.push({ s: d, e: d, c: isMuni(key) ? 'mun' : 'hol', t: hols[key] });
+      var sn = full && seasons(y)[key]; if (sn && !getHid()['s|' + key]) list.push({ s: d, e: d, c: 'sea', t: sn.n + ' · ' + sn.t, k: SEA_KIND[sn.n] || 'sum' });
       eventsOn(key).forEach(function (x) {
-        if (x.c !== 'hol' && x.c !== 'mun' && x.c !== 'acad') return;
+        if (!full && x.c !== 'hol' && x.c !== 'mun' && x.c !== 'acad') return;
         var r = byId[x.id];
         if (r && r.e === d - 1) { r.e = d; return; }
         if (list.some(function (z) { return z.c === x.c && z.s === d && z.e === d && z.t.toLowerCase() === x.t.toLowerCase(); })) return;
-        r = { s: d, e: d, c: x.c, t: x.t }; byId[x.id] = r; list.push(r);
+        r = { s: d, e: d, c: x.c, t: x.c === 'bday' ? evLabel(x, y) : x.t }; byId[x.id] = r; list.push(r);
       });
     }
     list.sort(function (a, b) { return (a.s - b.s) || (CAT_ORDER[a.c] - CAT_ORDER[b.c]) || a.t.localeCompare(b.t, 'pt-BR'); });
@@ -1848,7 +1856,7 @@ body.modal-open { overflow: hidden; }
     var t = document.createElement('h5'); t.textContent = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][new Date(y, m, d).getDay()] + ', ' + d + ' de ' + MONTHS[m].toLowerCase(); box.appendChild(t);
     hs.forEach(function (it) {
       var r = document.createElement('div'); r.className = 'row';
-      var dt = document.createElement('span'); dt.className = 'dot d-' + it.c;
+      var dt = document.createElement('span'); dt.className = 'dot d-' + it.c + (it.c === 'sea' ? ' sea-' + it.k : '');
       var tx = document.createElement('span'); tx.appendChild(document.createTextNode(it.t));
       var k = document.createElement('span'); k.className = 'k'; k.textContent = ' · ' + CATS[it.c] + (it.s !== it.e ? ' · dias ' + it.s + ' a ' + it.e : ''); tx.appendChild(k);
       r.appendChild(dt); r.appendChild(tx); box.appendChild(r);
@@ -1869,7 +1877,7 @@ body.modal-open { overflow: hidden; }
       var num = document.createElement('span'); num.className = 'mc-n'; num.textContent = d; cell.appendChild(num);
       var here = items.filter(function (it) { return d >= it.s && d <= it.e; });
       here.forEach(function (it) {
-        var b = document.createElement('span'); b.className = 'mc-mark ev-' + it.c; cell.appendChild(b);
+        var b = document.createElement('span'); b.className = 'mc-mark ' + (it.c === 'sea' ? 'mc-sea sea-' + it.k : 'ev-' + it.c); cell.appendChild(b);
       });
       if (here.length) {
         cell.classList.add('has'); cell.tabIndex = 0; cell.setAttribute('role', 'button');
@@ -1890,12 +1898,18 @@ body.modal-open { overflow: hidden; }
       grid.appendChild(cell);
     }
     box.appendChild(grid);
+    var lg = document.createElement('div'); lg.className = 'mc-leg';
+    [['hol', 'Feriado'], ['mun', 'Feriado local/Ponto facultativo'], ['acad', 'Acadêmico'], ['evt', 'Evento'], ['bday', 'Aniversário'], ['sea', 'Estação']].forEach(function (q) {
+      var sp = document.createElement('span'), i = document.createElement('i'); i.className = 'mc-mark ' + (q[0] === 'sea' ? 'mc-sea sea-sum' : 'ev-' + q[0]); i.style.height = '6px'; sp.appendChild(i); sp.appendChild(document.createTextNode(q[1])); lg.appendChild(sp);
+    });
+    box.appendChild(lg);
     mcPin = null; mcPinItems = []; mcKey = '#'; mcShow(y, m, null, []);
   }
-  function applyMtView(hasItems) {
+  function applyMtView(hasItems, hasFull) {
     var cal = mtView === 'cal';
     $('mtVTab').setAttribute('aria-pressed', String(!cal)); $('mtVCal').setAttribute('aria-pressed', String(cal));
-    $('mtCal').hidden = !cal; $('mtNote').hidden = !cal || !hasItems; $('mtWrap').hidden = cal || !hasItems; $('mtEmpty').hidden = cal || hasItems;
+    $('mtH').textContent = cal ? 'Calendário do mês' : 'Feriados e atividades acadêmicas';
+    $('mtCal').hidden = !cal; $('mtNote').hidden = !cal || !hasFull; $('mtWrap').hidden = cal || !hasItems; $('mtEmpty').hidden = cal || hasItems;
   }
   function setMtView(v) { mtView = v; try { localStorage.setItem('woke:ui:mtview', v); } catch (e) {} render(); }
   /* texto ao passar o mouse (ou focar/tocar) nas marcações */
@@ -1916,10 +1930,10 @@ body.modal-open { overflow: hidden; }
   document.addEventListener('focusout', tipHide);
   window.addEventListener('scroll', tipHide, true);
   function renderMonthTable(m, y) {
-    var items = monthItems(y, m), tb = $('mtBody'); tb.innerHTML = '';
+    var items = monthItems(y, m), full = monthItems(y, m, true), tb = $('mtBody'); tb.innerHTML = '';
     $('mtTitle').textContent = MONTHS[m] + ' de ' + y;
     $('mtCount').textContent = String(items.length); $('mtCount').hidden = !items.length;
-    renderMonthCal(m, y, items); applyMtView(!!items.length);
+    renderMonthCal(m, y, full); applyMtView(!!items.length, !!full.length);
     $('mtEmpty').textContent = 'Nenhum feriado ou atividade acadêmica em ' + MONTHS[m].toLowerCase() + '.';
     var td0 = today.getFullYear() === y && today.getMonth() === m ? today.getDate() : (new Date(y, m, 1) < today ? 99 : 0);
     items.forEach(function (it) {
@@ -2106,8 +2120,8 @@ body.modal-open { overflow: hidden; }
     else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
   });
   /* ---------- eventos: lógica ---------- */
-  var CATS = { hol: 'Feriado', mun: 'Feriado local/Ponto facultativo', evt: 'Evento', bday: 'Aniversário', acad: 'Acadêmico' };
-  var CAT_ORDER = { hol: 0, mun: 1, evt: 2, bday: 3, acad: 4 };
+  var CATS = { hol: 'Feriado', mun: 'Feriado local/Ponto facultativo', evt: 'Evento', bday: 'Aniversário', acad: 'Acadêmico', sea: 'Estação' };
+  var CAT_ORDER = { hol: 0, mun: 1, evt: 2, bday: 3, acad: 4, sea: 5 };
   function eventsOn(key) {
     var out = [];
     events.forEach(function (ev) {
