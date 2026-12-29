@@ -160,3 +160,9 @@ AVISO DE PRAZO (POP-UP)
 - Quando falta 1 dia para o prazo, abre um pop-up "Prazo chegando" listando as anotacoes. Prazo so com data: avisa a partir do comeco do dia anterior. Prazo com horario: avisa 24 h antes da hora marcada.
 - Cada anotacao e avisada uma vez por aparelho; se mudar o prazo, avisa de novo. "Ver" leva a semana da anotacao. Nao interrompe outra janela aberta (espera ela fechar).
 - Concluidas e malsucedidas nao geram aviso. Nao precisa mexer no Supabase.
+
+ATALHOS DE TECLADO (v39)
+- Shift + 1..9 = Janeiro..Setembro, Shift + 0 = Outubro, Shift + N = Novembro, Shift + D = Dezembro.
+- Janela de 12 meses a partir do mês atual do sistema (ex.: hoje Dez/2026: D = Dez/2026, 1 = Jan/2027 ... N = Nov/2027).
+- H volta para hoje (substitui o T). Setas continuam trocando de semana.
+- Não funcionam com modal aberto ou digitando em campos.

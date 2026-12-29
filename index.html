@@ -915,7 +915,7 @@ body.modal-open { overflow: hidden; }
     <span>Suas anotações ficam salvas neste navegador.</span>
     <span class="stlg">○ A fazer · ◐ Em andamento · ↷ Postergado · ✓ Concluído · ✗ Malsucedida</span>
     <span class="ulg"><span class="uk"><i class="udot" data-u="r"></i>Prioridade Máxima</span><span class="uk"><i class="udot" data-u="y"></i>Merece Atenção</span><span class="uk"><i class="udot" data-u="g"></i>Negociável</span></span>
-    <span class="kb">Atalhos: ← e → trocam de semana, T volta para hoje</span>
+    <span class="kb">Atalhos: ← e → trocam de semana, H volta para hoje, Shift + 1…9, 0, N, D vão para o mês (1=Jan … 9=Set, 0=Out, N=Nov, D=Dez)</span>
     <span class="swipe-hint">Deslize para os lados para trocar de semana</span>
   </footer>
 </div>
@@ -2261,7 +2261,17 @@ body.modal-open { overflow: hidden; }
     if (editing || openModal || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowLeft') { current = addDays(current, -7); render(); }
     if (e.key === 'ArrowRight') { current = addDays(current, 7); render(); }
-    if (e.key === 't' || e.key === 'T') { goToday(); }
+    if (e.code === 'KeyH' && !e.repeat) { goToday(); return; }
+    if (e.shiftKey && !e.repeat) {
+      // sistema "dozenal": 1-9 = jan-set, 0 = out, N = nov, D = dez (Shift + tecla; usa e.code porque Shift+dígito vira símbolo)
+      var KM = { Digit1:0, Digit2:1, Digit3:2, Digit4:3, Digit5:4, Digit6:5, Digit7:6, Digit8:7, Digit9:8, Digit0:9, KeyN:10, KeyD:11 };
+      if (KM.hasOwnProperty(e.code)) {
+        var t0 = getToday(), m = KM[e.code], y = t0.getFullYear();
+        if (m < t0.getMonth()) y++;           // janela de 12 meses a partir do mês atual do sistema
+        e.preventDefault();
+        current = weekStartOf(new Date(y, m, 1)); render();
+      }
+    }
   });
 
   $('sd0').setAttribute('aria-pressed', String(startDay === 0));
