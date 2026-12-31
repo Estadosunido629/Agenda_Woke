@@ -166,3 +166,7 @@ ATALHOS DE TECLADO (v39)
 - Janela de 12 meses a partir do mês atual do sistema (ex.: hoje Dez/2026: D = Dez/2026, 1 = Jan/2027 ... N = Nov/2027).
 - H volta para hoje (substitui o T). Setas continuam trocando de semana.
 - Não funcionam com modal aberto ou digitando em campos.
+
+IMAGEM DO MÊS NA SEMANA DA DIVISA (v40)
+- Semana que contém o dia de hoje e tem dois meses: vale o mês de hoje (dez até virar; a partir do dia 1, jan).
+- Qualquer outra semana segue a regra anterior (mês do dia do meio da semana).

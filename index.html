@@ -2131,6 +2131,10 @@ body.modal-open { overflow: hidden; }
     $('range').textContent = fmtRange(days[0], days[6]);
     $('weeknum').textContent = 'Semana ' + isoWeek(addDays(current, 3)) + ' de ' + addDays(current, 3).getFullYear();
     var mid = addDays(current, 3);
+    // Semana da divisa que contém o dia de hoje: vale o mês de hoje (dez até virar, jan a partir do dia 1).
+    // Qualquer outra semana segue a regra do dia do meio.
+    var tdy = getToday(), t0 = days[0], t6 = days[6];
+    if (t0.getMonth() !== t6.getMonth() && tdy >= t0 && tdy <= t6) mid = tdy;
     shownMonth = mid.getMonth();
     renderBanner(shownMonth, mid.getFullYear());
     renderMonthTable(shownMonth, mid.getFullYear());
